@@ -61,6 +61,7 @@ interface ArrayHealthPanelProps {
   statusTimestamp: string | undefined
   lastSync: LastRun | null | undefined
   lastScrub: LastRun | null | undefined
+  nothingToSync?: string | null // A diff after the last sync found nothing to sync
   nextSchedule: Schedule | undefined
   hasScrubSchedule: boolean // An enabled schedule scrubs this config, also as part of a sync
   isSchedulesLoading: boolean
@@ -263,8 +264,20 @@ const getHealthMessage = (
 const staleDays = (run: LastRun | null | undefined, limit: number) => {
   if (!run) return undefined
   const days = daysSince(run.timestamp)
-  return days > limit ? Math.floor(days) : undefined
+  // Rounded like the tile's "9 days ago", so notice and tile say the same
+  return days > limit ? Math.round(days) : undefined
 }
+
+/** The last sync, or a later diff that found nothing to sync */
+export const protectedAsOf = (
+  lastSync: LastRun | null | undefined,
+  nothingToSync: string | null | undefined,
+): LastRun | null | undefined =>
+  lastSync &&
+  nothingToSync &&
+  Date.parse(nothingToSync) > Date.parse(lastSync.timestamp)
+    ? { ...lastSync, timestamp: nothingToSync }
+    : lastSync
 
 // Recent partial scrubs can leave old blocks behind, the status knows their age
 const oldestBlockStale = (status: SnapRaidStatus | undefined) =>
@@ -279,6 +292,8 @@ interface HealthInput {
   isBusy: boolean
   lastSync: LastRun | null | undefined
   lastScrub: LastRun | null | undefined
+  // A diff after the last sync found nothing to sync (LastRuns.nothingToSync)
+  nothingToSync?: string | null
   smartCritical?: string[]
   fsDegraded?: string[]
 }
@@ -296,6 +311,7 @@ export const getArrayHealth = ({
   isBusy,
   lastSync,
   lastScrub,
+  nothingToSync,
   smartCritical = [],
   fsDegraded = [],
 }: HealthInput) => {
@@ -304,7 +320,12 @@ export const getArrayHealth = ({
   // sync failed before recording new files
   const lastSyncFailed =
     !!lastSync && lastSync.result !== 'ok' && lastSync.result !== 'warning'
-  const syncOverdue = staleDays(lastSync, SYNC_STALE_DAYS)
+  // A sync with nothing to record protects nothing more: the array counts as protected as of
+  // the diff that found nothing (#92)
+  const syncOverdue = staleDays(
+    protectedAsOf(lastSync, nothingToSync),
+    SYNC_STALE_DAYS,
+  )
   const scrubOverdue = staleDays(lastScrub, SCRUB_STALE_DAYS)
   const keepingUp = scrubKeepingUp(lastScrub)
   const oldestOverdue = keepingUp ? undefined : oldestBlockStale(status)
@@ -541,12 +562,15 @@ const LastRunTile = ({
   staleDays,
   running,
   missingLabel,
+  checkedAt,
   children,
 }: {
   label: string
   icon: LucideIcon
   run: LastRun | null | undefined
   staleDays: number
+  // A later diff found nothing to sync: not overdue, and said so
+  checkedAt?: string | null
   running: boolean
   missingLabel: string // No log found, "never" or just cleaned up logs
   children?: ReactNode
@@ -587,7 +611,11 @@ const LastRunTile = ({
     )
   }
 
-  const isStale = daysSince(run.timestamp) > staleDays
+  const checked =
+    checkedAt && Date.parse(checkedAt) > Date.parse(run.timestamp)
+      ? checkedAt
+      : undefined
+  const isStale = daysSince(checked ?? run.timestamp) > staleDays
   return (
     <Tile
       label={label}
@@ -607,6 +635,13 @@ const LastRunTile = ({
         {isStale && <Badge variant="warning">{m.health_stale()}</Badge>}
         {run.logFile && <LogLink logFile={run.logFile} />}
       </div>
+      {checked && (
+        <TileCaption>
+          {m.health_nothing_to_sync({
+            time: formatRelativeTime(checked, getLocale()),
+          })}
+        </TileCaption>
+      )}
       {children}
     </Tile>
   )
@@ -686,6 +721,7 @@ export const ArrayHealthPanel = ({
   statusTimestamp,
   lastSync,
   lastScrub,
+  nothingToSync,
   nextSchedule,
   hasScrubSchedule,
   isSchedulesLoading,
@@ -713,6 +749,7 @@ export const ArrayHealthPanel = ({
     isBusy,
     lastSync,
     lastScrub,
+    nothingToSync,
     smartCritical,
     fsDegraded,
   })
@@ -939,6 +976,7 @@ export const ArrayHealthPanel = ({
             icon={RefreshCw}
             run={lastSync}
             staleDays={SYNC_STALE_DAYS}
+            checkedAt={nothingToSync}
             running={runningJob?.command === 'sync'}
             // A readable status needs a content file, so a sync ran before
             missingLabel={status ? m.health_no_log() : m.health_never()}

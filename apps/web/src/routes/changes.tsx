@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertTriangle, History, RefreshCw, Search, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -66,6 +66,13 @@ function ChangesPage() {
     refetchOnWindowFocus: false,
     retry: false,
   })
+  // A diff without changes counts on the dashboard: the sync is not overdue then (#92)
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (diff.dataUpdatedAt) {
+      queryClient.invalidateQueries({ queryKey: ['last-runs', selectedConfig] })
+    }
+  }, [diff.dataUpdatedAt, queryClient, selectedConfig])
 
   return (
     <PageLayout
