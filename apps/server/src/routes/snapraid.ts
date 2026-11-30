@@ -24,6 +24,7 @@ import { EngineBusyError, getEngine, type JobOutcome } from "../engine/engine.ts
 import { readFile, writeFile } from "node:fs/promises";
 import { remove } from "../system/fs.ts";
 import { runCommand } from "../system/command.ts";
+import { nothingToSyncSince } from "../snapraid/diff-check.ts";
 
 const snapraid = new Hono();
 
@@ -118,13 +119,12 @@ snapraid.get("/last-runs", async (c) => {
   try {
     // snapraid-daemon keeps its own task history, its runs are not in the UI's logs
     const fromEngine = await getEngine().readLastRuns(configPath);
-    if (fromEngine) return c.json(fromEngine);
-
-    const [sync, scrub] = await Promise.all([
-      state.logManager.findLastRun("sync", configPath, runningLog),
-      state.logManager.findLastRun("scrub", configPath, runningLog),
-    ]);
-    return c.json({ sync, scrub });
+    const { sync, scrub } = fromEngine ?? {
+      sync: await state.logManager.findLastRun("sync", configPath, runningLog),
+      scrub: await state.logManager.findLastRun("scrub", configPath, runningLog),
+    };
+    const nothingToSync = await nothingToSyncSince(configPath, sync?.timestamp);
+    return c.json({ sync, scrub, nothingToSync });
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }

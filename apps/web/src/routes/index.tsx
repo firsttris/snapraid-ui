@@ -326,6 +326,7 @@ function Dashboard() {
     isBusy: statusError instanceof SnapRaidBusyError,
     lastSync: lastRuns?.sync,
     lastScrub: lastRuns?.scrub,
+    nothingToSync: lastRuns?.nothingToSync,
   })
 
   return (
@@ -360,6 +361,7 @@ function Dashboard() {
           isBusy={statusError instanceof SnapRaidBusyError}
           statusTimestamp={statusData?.timestamp}
           lastSync={lastRuns?.sync}
+          nothingToSync={lastRuns?.nothingToSync}
           lastScrub={lastRuns?.scrub}
           nextSchedule={nextSchedule}
           hasScrubSchedule={hasScrubSchedule}

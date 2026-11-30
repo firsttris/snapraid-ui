@@ -185,6 +185,9 @@ export interface LastRun {
 export interface LastRuns {
   sync: LastRun | null;
   scrub: LastRun | null;
+  // The latest diff after the last sync that found nothing to sync (ISO string): the array is
+  // protected as of then, so the sync is not overdue
+  nothingToSync?: string | null;
 }
 
 // WebSocket message types

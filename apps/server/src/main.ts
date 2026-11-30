@@ -30,6 +30,7 @@ import { createSpindownMonitor } from "./disks/spindown.ts";
 import { resumeLeftoverContainers } from "./system/container-pause.ts";
 import { resolveFromBase } from "./config/config.ts";
 import { withRestoredOwnership } from "./snapraid/restore-ownership.ts";
+import { withRememberedDiffs } from "./snapraid/diff-check.ts";
 import { createAuth, disabledAuthRoutes, loadSessionSecret, readAuthEnv } from "./auth/auth.ts";
 import { loadCredentials } from "./auth/credentials.ts";
 import { APP_VERSION } from "./system/version.ts";
@@ -127,7 +128,7 @@ const main = async (): Promise<void> => {
     next.onProgress((job, progress) =>
       broadcast({ type: "progress", command: job.command, processId: job.processId, progress })
     );
-    setEngine(withRestoredOwnership(next));
+    setEngine(withRememberedDiffs(withRestoredOwnership(next)));
   };
   const engineSettings = await loadEngineSettings();
   applyEngine(buildEngine(engineSettings, cli));

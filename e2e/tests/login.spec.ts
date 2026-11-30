@@ -71,8 +71,8 @@ const signOut = async (page: Page) => {
 }
 
 const openSignIn = async (page: Page) => {
-  await page.getByRole('button', { name: 'Sign-in' }).click()
-  return page.getByRole('dialog', { name: 'Sign-in' })
+  await page.getByRole('button', { name: 'Password & passkeys' }).click()
+  return page.getByRole('dialog', { name: 'Password & passkeys' })
 }
 
 test('the password changes in the UI, a passkey signs in, is renamed and deleted', async ({ page }) => {
