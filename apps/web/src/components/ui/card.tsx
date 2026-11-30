@@ -1,18 +1,9 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-/**
- * `lift` lets the card rise on hover when animations are set to strong; only for a card that
- * is clickable as a whole, like the SMART disk cards
- */
-export const Card = ({
-  className,
-  lift = false,
-  ...props
-}: React.ComponentProps<'div'> & { lift?: boolean }) => (
+export const Card = ({ className, ...props }: React.ComponentProps<'div'>) => (
   <div
     data-slot="card"
-    data-lift={lift || undefined}
     className={cn(
       'flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm',
       className,

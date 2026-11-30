@@ -268,7 +268,7 @@ The frontend is a [TanStack Start](https://tanstack.com/start) app with file-bas
 
 In production the API base is `/api` and the WebSocket URL is `/ws` (same origin, the backend serves the frontend). In development the frontend calls `http://localhost:8080/api` and `ws://localhost:8080/ws` directly (`src/lib/api/constants.ts`). Every request is sent with `credentials: 'include'`; a `401` fires a `snapraid:unauthorized` event that brings back the login page.
 
-Server state is managed with TanStack Query. Only the array status is persisted to `localStorage`, so the dashboard shows the last known status immediately after a reload. Theme and animation preferences are stored in `localStorage` and applied by an inline script before the first paint. The app is also an installable PWA (`vite-plugin-pwa`); pages and API data are deliberately not cached.
+Server state is managed with TanStack Query. Only the array status is persisted to `localStorage`, so the dashboard shows the last known status immediately after a reload. The theme preference is stored in `localStorage` and, with the system's *reduce motion*, applied by an inline script before the first paint. The app is also an installable PWA (`vite-plugin-pwa`); pages and API data are deliberately not cached.
 
 ## Internationalization
 

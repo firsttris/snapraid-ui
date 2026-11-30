@@ -322,7 +322,6 @@ const DiskCard = ({
 
   return (
     <Card
-      lift
       id={diskAnchor(disk)}
       className={cn(
         'relative scroll-mt-4 gap-4 p-5 has-[[data-select]:focus-visible]:ring-[3px] has-[[data-select]:focus-visible]:ring-ring/50',

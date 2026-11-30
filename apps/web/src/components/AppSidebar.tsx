@@ -7,7 +7,6 @@ import {
   KeyRound,
   Layers,
   LogOut,
-  Sparkles,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useConfig, useLogout, useSession } from '../hooks/queries'
@@ -15,7 +14,6 @@ import { useAppShell } from '../hooks/useAppShell'
 import { useJob } from '../hooks/useJob'
 import { useSelectedConfig } from '../hooks/useSelectedConfig'
 import { ARRAY_NAV_ITEM, FILE_NAV_ITEMS, NAV_ITEMS } from '../lib/nav'
-import { type MotionPreference, useMotion } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { APP_VERSION, releaseUrl } from '../lib/version'
 import * as m from '../paraglide/messages'
@@ -30,21 +28,10 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet'
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const navLinkClass =
   'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-[color,background-color,transform] duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-foreground before:opacity-0 data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground data-[status=active]:before:opacity-100 disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0'
-
-const MOTION_OPTIONS: Array<{
-  value: MotionPreference
-  label: () => string
-  hint: () => string
-}> = [
-  { value: 'off', label: m.motion_off, hint: m.motion_hint_off },
-  { value: 'subtle', label: m.motion_subtle, hint: m.motion_hint_subtle },
-  { value: 'strong', label: m.motion_strong, hint: m.motion_hint_strong },
-]
 
 const GroupLabel = ({ children }: { children: string }) => (
   <div className="px-2.5 pb-1.5 text-xs font-medium text-muted-foreground">
@@ -128,41 +115,6 @@ const ConfigSwitcher = ({ onNavigate }: { onNavigate: () => void }) => {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-const MotionSetting = () => {
-  const { motion, setMotion } = useMotion()
-  const current = MOTION_OPTIONS.find((option) => option.value === motion)
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground">
-        <Sparkles className="size-3.5" />
-        {m.motion_label()}
-      </div>
-      <ToggleGroup
-        type="single"
-        value={motion}
-        onValueChange={(value) => {
-          if (value) setMotion(value as MotionPreference)
-        }}
-        aria-label={m.motion_label()}
-        className="grid w-full grid-cols-3"
-      >
-        {MOTION_OPTIONS.map((option) => (
-          <ToggleGroupItem
-            key={option.value}
-            value={option.value}
-            className="px-1 text-xs"
-          >
-            {option.label()}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <p className="min-h-8 px-2.5 text-xs text-muted-foreground">
-        {current?.hint()}
-      </p>
-    </div>
   )
 }
 
@@ -323,7 +275,6 @@ const SidebarBody = ({ onNavigate }: { onNavigate: () => void }) => {
           <ArchiveRestore />
           {m.backup_title()}
         </button>
-        <MotionSetting />
         <UserBox />
         <VersionLink />
       </div>
