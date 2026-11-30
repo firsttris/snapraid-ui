@@ -14,7 +14,8 @@ test('a short self-test runs to the end, a long one can be stopped', async ({ pa
   await page.goto('/smart')
   // SnapRAID's report covers all disks: below the details, not one of a disk's tabs
   await expect(page.getByText('Output of snapraid smart')).toBeVisible()
-  await page.getByRole('button', { name: 'd1', exact: true }).click()
+  // The stand-in smartctl may list d1 on two devices (a card each), any of them has the tabs
+  await page.getByRole('button', { name: 'd1', exact: true }).first().click()
   await expect(page.getByRole('tab', { name: 'Raw output' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Self-test' }).click()
   const panel = page.getByRole('tabpanel', { name: 'Self-test' })
