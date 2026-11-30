@@ -1,19 +1,19 @@
 import { useSyncExternalStore } from 'react'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
-export type MotionPreference = 'off' | 'subtle' | 'strong'
+// Subtle transitions; none when the system asks to reduce motion
+export type Motion = 'off' | 'subtle'
 
 const THEME_KEY = 'snapraid-ui-theme'
-const MOTION_KEY = 'snapraid-ui-motion'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 /**
  * Runs in <head> before the first paint, so a dark page never flashes light
- * and animations don't start before the motion preference applies.
+ * and animations don't start under "reduce motion".
  * Keep in sync with the read and resolve functions below.
  */
-export const THEME_INIT_SCRIPT = `(function(){var p,q;try{p=localStorage.getItem('${THEME_KEY}');q=localStorage.getItem('${MOTION_KEY}')}catch(e){}var d=p==='dark'||(p!=='light'&&window.matchMedia('${DARK_QUERY}').matches);var e=document.documentElement;e.dataset.theme=d?'dark':'light';e.dataset.motion=q==='off'||q==='subtle'||q==='strong'?q:window.matchMedia('${REDUCED_MOTION_QUERY}').matches?'off':'subtle'})()`
+export const THEME_INIT_SCRIPT = `(function(){var p;try{p=localStorage.getItem('${THEME_KEY}')}catch(e){}var d=p==='dark'||(p!=='light'&&window.matchMedia('${DARK_QUERY}').matches);var e=document.documentElement;e.dataset.theme=d?'dark':'light';e.dataset.motion=window.matchMedia('${REDUCED_MOTION_QUERY}').matches?'off':'subtle'})()`
 
 // Storage may be unavailable (private mode, blocked site data), the settings then follow the system
 const read = (key: string): string | null => {
@@ -38,13 +38,6 @@ const readTheme = (): ThemePreference => {
   return stored === 'light' || stored === 'dark' ? stored : 'system'
 }
 
-const readMotion = (): MotionPreference | null => {
-  const stored = read(MOTION_KEY)
-  return stored === 'off' || stored === 'subtle' || stored === 'strong'
-    ? stored
-    : null
-}
-
 const resolveTheme = (preference: ThemePreference): 'light' | 'dark' =>
   preference === 'system'
     ? window.matchMedia(DARK_QUERY).matches
@@ -52,15 +45,14 @@ const resolveTheme = (preference: ThemePreference): 'light' | 'dark' =>
       : 'light'
     : preference
 
-// Without an explicit choice, the system's "reduce motion" turns animations off
-const resolveMotion = (preference: MotionPreference | null): MotionPreference =>
-  preference ??
-  (window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'off' : 'subtle')
+// The system's "reduce motion" turns animations off
+const systemMotion = (): Motion =>
+  window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'off' : 'subtle'
 
 interface Settings {
   theme: ThemePreference
   resolvedTheme: 'light' | 'dark'
-  motion: MotionPreference
+  motion: Motion
 }
 
 // SSR renders with the defaults, the init script already applied the stored settings
@@ -92,7 +84,7 @@ const getSnapshot = (): Settings => {
     settings = {
       theme,
       resolvedTheme: resolveTheme(theme),
-      motion: resolveMotion(readMotion()),
+      motion: systemMotion(),
     }
   }
   return settings
@@ -108,9 +100,7 @@ const subscribe = (listener: () => void) => {
       if (getSnapshot().theme === 'system')
         update({ resolvedTheme: resolveTheme('system') })
     }
-    const onReduced = () => {
-      if (!readMotion()) update({ motion: resolveMotion(null) })
-    }
+    const onReduced = () => update({ motion: systemMotion() })
     dark.addEventListener('change', onDark)
     reduced.addEventListener('change', onReduced)
     cleanup = () => {
@@ -142,19 +132,7 @@ export const useTheme = () => {
 }
 
 /**
- * How strong animations are: off, subtle (default) or strong
- */
-/**
- * Chart.js animation for the motion setting: none when it is off, its own otherwise
+ * Chart.js animation: none under "reduce motion", its own otherwise
  */
 export const useChartAnimation = (): false | undefined =>
-  useMotion().motion === 'off' ? false : undefined
-
-export const useMotion = () => {
-  const { motion } = useSettings()
-  const setMotion = (preference: MotionPreference) => {
-    write(MOTION_KEY, preference)
-    update({ motion: preference })
-  }
-  return { motion, setMotion }
-}
+  useSettings().motion === 'off' ? false : undefined

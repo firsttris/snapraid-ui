@@ -26,7 +26,6 @@ The sidebar on the left holds everything that is not specific to one page:
 | *Files* | *Changes*, *Protected files* and *Duplicates*: the files on the data disks of the active array, see [Files](#files). |
 | *Array* | *Configuration* opens the page with the `snapraid.conf` of the active array, *Manage arrays* lets you add, set up, rename, show or hide arrays. See [Disks & configurations](disks.md). |
 | *Backup* | Downloads or restores all settings in one file, see [Backup and restore](disks.md#backup-and-restore). |
-| *Animations* | *Off*, *Subtle* or *Strong*, see [below](#theme-language-and-animations). |
 | User box | Shown only when the login is enabled: your username and a *Log out* button. See [Security](security.md). |
 
 Your browser remembers the selected configuration and whether the sidebar is open. Below 1024 px (phones and tablets) the sidebar is hidden and opens over the page from the button at the top left; the version is shown at its bottom.
@@ -58,7 +57,7 @@ Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) or cli
 | *SnapRAID commands* | Sync, Scrub, Check, Touch. Picking one opens the dashboard and starts the command there, including its dialog (for example the sync preview). Disabled while a job is running. |
 | *Navigation* | The pages from the sidebar, including *Configuration*. *Integrity* is also found with *status*, *Changes* with *diff*, *undelete*, *fix* or *recover*, *Protected files* with *list* and *Duplicates* with *dup*. |
 | *Arrays* | *Switch to "…"* for every other shown array, *Manage arrays* and *Backup* |
-| *Settings* | *Theme: Light / Dark / System* and *Animations: Off / Subtle / Strong* |
+| *Settings* | *Theme: Light / Dark / System* |
 
 *Pool* is only available in the dashboard's *More commands* menu, when the config has a `pool` directory.
 
@@ -303,6 +302,6 @@ These settings are stored in your browser, so each device and browser can have i
 |---|---|---|
 | Theme | *Theme* menu in the header, or the command palette | *Light*, *Dark*, *System* (default, follows your operating system, also when it changes) |
 | Language | Language menu in the header (shows the current code, e.g. `EN`) | English, German, Italian. Without a choice, the browser language is used, falling back to English. |
-| Animations | *Animations* in the sidebar, or the command palette | *Off*: nothing moves, bars and charts show their value right away, only spinners turn. *Subtle*: sections and new content fade in, bars and charts grow to their value, a soft light passes along bars and running progress. *Strong*: the same, plus moving stripes on running progress, glowing bars and active items, and hover effects on buttons, sidebar links and cards you can click. Without a choice: *Subtle*, or *Off* if your system asks to reduce motion. |
+| Animations | Your operating system's *reduce motion* setting | Sections and new content fade in, bars and charts grow to their value, a soft light passes along running progress. With *reduce motion* on, nothing moves: bars and charts show their value right away, only spinners turn. |
 
 Notifications don't follow the UI language; they have their own language setting, see [Notifications](notifications.md).

@@ -7,7 +7,6 @@ import {
   Monitor,
   Moon,
   Settings2,
-  Sparkles,
   Sun,
 } from 'lucide-react'
 import { useConfig } from '../hooks/queries'
@@ -20,7 +19,7 @@ import {
   getCommandLabel,
 } from '../lib/commands'
 import { ARRAY_NAV_ITEM, FILE_NAV_ITEMS, NAV_ITEMS } from '../lib/nav'
-import { useMotion, useTheme } from '../lib/theme'
+import { useTheme } from '../lib/theme'
 import * as m from '../paraglide/messages'
 import {
   CommandDialog,
@@ -46,7 +45,6 @@ export const CommandPalette = () => {
   const { data: config } = useConfig()
   const { selectedConfig, setSelectedConfig } = useSelectedConfig()
   const theme = useTheme()
-  const { motion, setMotion } = useMotion()
 
   const run = (action: () => void) => {
     setPaletteOpen(false)
@@ -159,23 +157,6 @@ export const CommandPalette = () => {
               <Icon />
               {m.theme_label()}: {label()}
               {theme.preference === value && <Check className="ml-auto" />}
-            </CommandItem>
-          ))}
-          {(
-            [
-              ['off', m.motion_off],
-              ['subtle', m.motion_subtle],
-              ['strong', m.motion_strong],
-            ] as const
-          ).map(([value, label]) => (
-            <CommandItem
-              key={value}
-              value={`motion ${m.motion_label()} ${label()}`}
-              onSelect={() => run(() => setMotion(value))}
-            >
-              <Sparkles />
-              {m.motion_label()}: {label()}
-              {motion === value && <Check className="ml-auto" />}
             </CommandItem>
           ))}
         </CommandGroup>

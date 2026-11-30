@@ -424,8 +424,8 @@ body {
 }
 
 /* ==========================================================================
-   Motion levels, set on <html data-motion> by lib/theme.ts:
-   off (also the default under "reduce motion"), subtle (default), strong.
+   Motion, set on <html data-motion> by lib/theme.ts from the system:
+   subtle, or off when it asks to reduce motion.
    ========================================================================== */
 
 /* Off: nothing moves except spinners; the login keeps its own animation */
@@ -450,70 +450,13 @@ body {
   animation-duration: 0.4s;
 }
 
-/* Strong: glow, lift and slide */
-@keyframes ui-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--highlight) 0%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 18px 2px color-mix(in oklab, var(--highlight) 45%, transparent);
-  }
-}
 @keyframes ui-indicator {
   from {
     transform: scaleY(0);
   }
 }
-[data-motion="strong"] .ui-stagger > :not(.fixed) {
-  animation-duration: 0.7s;
-  animation-name: ui-rise-strong;
-}
-@keyframes ui-rise-strong {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.99);
-  }
-}
-[data-motion="strong"] .ui-stripes {
-  box-shadow: 0 0 12px 0 color-mix(in oklab, var(--highlight) 60%, transparent);
-}
-[data-motion="strong"] [data-slot="card"][data-lift] {
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s;
-}
-[data-motion="strong"] [data-slot="card"][data-lift]:hover {
-  transform: translateY(-3px);
-  /* Only the shadow layer of the card's box-shadow, a selection or focus ring (ring-*) stays */
-  --tw-shadow: 0 14px 30px -14px rgb(0 0 0 / 0.3);
-}
-[data-motion="strong"] [data-slot="button"]:not(:disabled):hover {
-  transform: translateY(-1px);
-}
-[data-motion="strong"] [data-slot="nav-link"]:hover {
-  transform: translateX(3px);
-}
-[data-motion="strong"] [data-slot="nav-link"][data-status="active"] {
-  background-image: linear-gradient(90deg, color-mix(in oklab, var(--highlight) 14%, transparent), transparent 95%);
-}
-[data-motion="strong"] [data-slot="nav-link"][data-status="active"] svg {
-  color: var(--highlight);
-}
-[data-motion="strong"] [data-slot="nav-link"][data-status="active"]::before {
-  background: var(--highlight);
-  box-shadow: 0 0 10px 1px var(--highlight);
-  animation: ui-indicator 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
 [data-motion="subtle"] [data-slot="nav-link"][data-status="active"]::before {
   animation: ui-indicator 0.3s ease-out both;
-}
-[data-motion="strong"] .ui-brand {
-  animation: ui-glow 3s ease-in-out infinite;
-}
-[data-motion="strong"] .ui-job-chip {
-  box-shadow: 0 0 0 1px var(--highlight), 0 0 16px -2px var(--highlight);
-}
-[data-motion="strong"] [data-slot="switch"][data-state="checked"] {
-  box-shadow: 0 0 10px -2px var(--highlight);
 }
 
 code {
