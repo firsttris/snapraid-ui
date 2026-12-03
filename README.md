@@ -1,10 +1,16 @@
 <div align="center">
 
-# SnapRAID UI
+<h1>SnapRAID UI</h1>
 
-**A modern, self-hosted web interface for [SnapRAID](https://www.snapraid.it/).**<br>
-Sync, scrub, schedule and watch your disks and their SMART health from any browser, without touching the command line.<br>
-One Docker image with SnapRAID 15 included, or one installer, for your home server or NAS.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="SnapRAID UI dashboard: array health, last sync and scrub, scrub coverage, next job and usage per disk" width="900">
+</picture>
+
+**A modern, self-hosted web interface for [SnapRAID](https://www.snapraid.it/): for your home server or NAS.**
+
+Sync, scrub and schedule, watch your disks and their SMART health, restore files and replace a failed disk, all from
+any browser. One Docker image with SnapRAID 15 included, or one installer, without touching the command line.
 
 [![CI](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/firsttris/snapraid-ui?logo=github&label=release)](https://github.com/firsttris/snapraid-ui/releases/latest)
@@ -15,124 +21,127 @@ One Docker image with SnapRAID 15 included, or one installer, for your home serv
 [![Docs](https://img.shields.io/badge/docs-firsttris.github.io-4f46e5?logo=materialformkdocs&logoColor=white)](https://firsttris.github.io/snapraid-ui/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-[Features](#-features) •
-[Screenshots](#-screenshots) •
-[Quick start](#-quick-start) •
+[Why?](#why-snapraid-ui) •
+[Features](#features) •
+[Quick start](#quick-start) •
+[FAQ](#faq) •
 [Documentation](https://firsttris.github.io/snapraid-ui/) •
-[AI agents](#-ask-claude-about-your-array) •
-[Development](#️-development)
+[Development](#development)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot.png" alt="SnapRAID UI dashboard" width="900">
-</picture>
+📖 **[Documentation with screenshots](https://firsttris.github.io/snapraid-ui/)**: every page of the UI, installation and automation, without installing anything
+
+<sub>Available in English, German and Italian. **Want SnapRAID UI in your language? [Open an issue](https://github.com/firsttris/snapraid-ui/issues/new)**; the texts live in `apps/web/messages/`.</sub>
 
 </div>
 
-## 💡 Why?
+> [!NOTE]
+> **Independent project:** SnapRAID UI is not part of SnapRAID. It runs the unchanged `snapraid` binary on your
+> existing `snapraid.conf`, parity and content files, so you can go back to the command line anytime. It needs
+> SnapRAID 14 or newer, which the image and the installer bring along, see [Quick start](#quick-start).
 
-SnapRAID is a great way to protect a home server's disks, but day to day it means cron jobs, log files and
-remembering the right flags. SnapRAID UI puts all of it in one place:
+## Why SnapRAID UI?
 
-- **See the state of your array at a glance** instead of reading `snapraid status` output.
-- **Run and schedule jobs with a click**, with live output and a log of every run.
-- **Hear about problems right away** through push, e-mail or webhook, before a second disk fails.
-- **Get guided through the hard parts**, like replacing a failed disk or a run SnapRAID stopped for safety.
+**Your disks deserve more than a cron job and a log file nobody reads.** 💾
 
-## ✨ Features
+SnapRAID is a great way to protect a home server's disks, but day to day it means cron jobs, log files and remembering
+the right flags. SnapRAID UI puts all of it in one place: a web app you run on the same server as your array.
 
-<table>
-<tr>
-<td width="50%" valign="top">
+**For whom?** Anyone with a home server or NAS whose disks SnapRAID protects, or should: media libraries, photo
+collections, backups. Whether you set up a new array or already have one, with one array or several.
 
-### 📊 Array overview
-- Health, last sync and scrub, scrub coverage, next job
-- Usage, files and parity headroom per disk
-- Usage history and a forecast of when each disk is full
+- **See the state of your array at a glance** instead of reading `snapraid status` output
+- **Run and schedule jobs with a click**, with live output and a log of every run
+- **Hear about problems right away** through push, e-mail or webhook, before a second disk fails
+- **Get guided through the hard parts**, like replacing a failed disk or a run SnapRAID stopped for safety
 
-</td>
-<td width="50%" valign="top">
+## Features
 
-### ⚡ Commands
-- Sync with preview, scrub plans, check, fix
-- Integrity page: what needs attention, scrub coverage and how old the checked blocks are
-- Changes since the last sync at a glance: new files with folder sizes, deleted, changed and moved ones
-- Repair and verify bad blocks with one click
-- Restore deleted and changed files from parity to their state of the last sync, picked from a list, with the owner and permissions of their folder
-- "Is my file protected?": search the protected files and see which disk they are on, sizes per folder
-- Duplicates: choose the copy that stays, the others are deleted safely
-- Live output while a job runs
-- Clear explanations when SnapRAID stops a run for safety
+In short per area; the details are on the linked page of the [documentation](https://firsttris.github.io/snapraid-ui/).
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+| Area | What SnapRAID UI does |
+|---|---|
+| 📊 [Array overview](https://firsttris.github.io/snapraid-ui/usage.html) | Health, last sync and scrub, scrub coverage, next job; usage, files and parity headroom per disk; usage history and a forecast of when each disk is full |
+| ⚡ [Commands](https://firsttris.github.io/snapraid-ui/usage.html) | Sync with preview, scrub plans, check, fix; live output while a job runs; clear explanations when SnapRAID stops a run for safety |
+| 🔍 [Integrity](https://firsttris.github.io/snapraid-ui/usage.html) | What needs attention, scrub coverage and how old the checked blocks are; changes since the last sync (new with folder sizes, deleted, changed, moved); repair and verify bad blocks with one click |
+| ♻️ [Restore](https://firsttris.github.io/snapraid-ui/usage.html) | Deleted and changed files back from parity to their state of the last sync, picked from a list, with the owner and permissions of their folder |
+| 🗂️ [Protected files](https://firsttris.github.io/snapraid-ui/usage.html) | "Is my file protected?": search the protected files, see which disk they are on and sizes per folder; duplicates: choose the copy that stays, the others are deleted safely |
+| 🗓️ [Scheduling](https://firsttris.github.io/snapraid-ui/scheduling.html) | Cron schedules without editing a crontab, nightly routine (touch, sync, then scrub), sync guard against mass deletions, skip the next run or run it right now |
+| 🔔 [Notifications](https://firsttris.github.io/snapraid-ui/notifications.html) | ntfy, e-mail or webhook, and a heartbeat for healthchecks.io or Uptime Kuma |
+| 🩺 [SMART](https://firsttris.github.io/snapraid-ui/smart.html) | Health, temperature and failure probability, attributes explained in plain words, short and long self-tests in the browser, warns about a disk that is not mounted before a sync drops its files |
+| 🧰 [Disks](https://firsttris.github.io/snapraid-ui/disks.html) | Setup wizard that writes `snapraid.conf` and runs the first sync, visual and text editor for `snapraid.conf`, wizards to replace or remove a disk, backup and restore of all settings |
+| 🤖 [Automation](https://firsttris.github.io/snapraid-ui/automation.html) | Pauses Docker containers during sync and scrub, spins idle disks down, Prometheus metrics, Home Assistant via MQTT discovery, [snapraid-daemon](#snapraid-ui-and-the-alternatives) |
+| 📜 [Logs](https://firsttris.github.io/snapraid-ui/logs.html) | Every run with result, figures and raw output, searchable and filterable, with retention |
 
-### 🗓️ Automation
-- Cron schedules without editing a crontab
-- Nightly routine: touch, sync, then scrub
-- Sync guard that skips a scheduled sync when too many files were deleted or changed since the last sync
-- Skip the next run of a schedule, or run it right now
-- Pauses Docker containers during sync and scrub
-- Spins idle disks down, or by hand
+Also: light and dark theme, works on the phone and installs as an [app](https://firsttris.github.io/snapraid-ui/installation.html#install-as-an-app),
+[command palette](https://firsttris.github.io/snapraid-ui/usage.html) (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>),
+optional [login with passkeys](https://firsttris.github.io/snapraid-ui/security.html#passkeys) or behind an
+[authentication proxy](https://firsttris.github.io/snapraid-ui/security.html#using-an-authentication-proxy-instead),
+a [REST API and WebSocket](https://firsttris.github.io/snapraid-ui/architecture.html#api-reference),
+English, German and Italian.
 
-</td>
-<td width="50%" valign="top">
+### Ask Claude about your array
 
-### 🔔 Monitoring
-- SMART health, temperature and failure probability, attributes explained in plain words
-- SMART self-tests (short and long) started and followed in the browser
-- Notices a disk that is not mounted before a sync drops its files
-- Notifications via ntfy, e-mail or webhook, and a heartbeat for healthchecks.io or Uptime Kuma
-- Prometheus metrics for Grafana and alerts
-- Home Assistant: each array as a device with sensors and sync/scrub buttons (MQTT discovery)
-- AI agents: ask Claude or any MCP client about your arrays, or let it set one up (MCP endpoint)
-- Searchable logs of every run
+SnapRAID UI has an [MCP](https://modelcontextprotocol.io) endpoint, so Claude and other AI agents can answer questions
+from the real state of your server and from this documentation, and, if you allow it, start a sync when you ask.
+Open **Automation → AI agent (MCP)**, switch it on, and run the command from the card on your computer:
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+```bash
+claude mcp add -s user --transport http snapraid http://<your-server>:3000/api/mcp --header "Authorization: Bearer <token>"
+```
 
-### 🧰 Disk management
-- Setup wizard: pick your disks, it writes `snapraid.conf` and runs the first sync
-- Visual and text editor for `snapraid.conf`
-- Wizards to replace or remove a disk
-- Backup and restore of all settings
+Then ask *"How is my array doing?"* or *"Why did last night's sync fail?"*. It only reads until you tick
+*Allow actions*. Claude Desktop, Cursor and what to keep in mind:
+[AI agents (MCP)](https://firsttris.github.io/snapraid-ui/automation.html#ai-agents-mcp).
 
-</td>
-<td width="50%" valign="top">
-
-### 🎨 Made for everyday use
-- Light and dark theme, works on the phone
-- Command palette (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>)
-- English, German and Italian, optional login with passkeys
-
-</td>
-</tr>
-</table>
-
-## 📸 Screenshots
+## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/smart.png" alt="SMART monitoring with per-disk health and attributes"><br><sub><b>SMART</b>: health, temperature and failure probability per disk</sub></td>
-    <td width="50%"><img src="docs/screenshots/logs.png" alt="Log history with run overview"><br><sub><b>Logs</b>: every run with result, figures and raw output</sub></td>
+    <td colspan="2"><a href="docs/screenshots/integrity.png?raw=true"><img src="docs/screenshots/integrity.png" alt="Integrity page: what needs attention, scrub coverage and the age of the checked blocks"></a><br><sub><b>Integrity</b>: what needs attention, scrub coverage and how old the checked blocks are</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/schedules.png" alt="Scheduled jobs"><br><sub><b>Schedules</b>: nightly sync with touch and scrub, weekly scrub, SMART check</sub></td>
-    <td width="50%"><img src="docs/screenshots/notifications.png" alt="Notification channels and events"><br><sub><b>Notifications</b>: ntfy, e-mail or webhook</sub></td>
+    <td width="50%"><a href="docs/screenshots/smart.png?raw=true"><img src="docs/screenshots/smart.png" alt="SMART monitoring with per-disk health and attributes"></a><br><sub><b>SMART</b>: health, temperature and failure probability per disk</sub></td>
+    <td width="50%"><a href="docs/screenshots/logs.png?raw=true"><img src="docs/screenshots/logs.png" alt="Log history with run overview"></a><br><sub><b>Logs</b>: every run with result, figures and raw output</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/command-palette.png" alt="Command palette"><br><sub><b>Command palette</b>: run commands and jump to pages</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/mobile.png" alt="Dashboard on a phone" width="45%"><br><sub><b>On the phone</b></sub></td>
+    <td width="50%"><a href="docs/screenshots/schedules.png?raw=true"><img src="docs/screenshots/schedules.png" alt="Scheduled jobs"></a><br><sub><b>Schedules</b>: nightly sync with touch and scrub, weekly scrub, SMART check</sub></td>
+    <td width="50%"><a href="docs/screenshots/notifications.png?raw=true"><img src="docs/screenshots/notifications.png" alt="Notification channels and events"></a><br><sub><b>Notifications</b>: ntfy, e-mail or webhook</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/command-palette.png?raw=true"><img src="docs/screenshots/command-palette.png" alt="Command palette"></a><br><sub><b>Command palette</b>: run commands and jump to pages</sub></td>
+    <td width="50%" align="center"><a href="docs/screenshots/mobile.png?raw=true"><img src="docs/screenshots/mobile.png" alt="Dashboard on a phone" width="45%"></a><br><sub><b>On the phone</b></sub></td>
   </tr>
 </table>
 
-## 🚀 Quick start
+## SnapRAID UI and the alternatives
 
-The Docker image ships with SnapRAID 15, so nothing needs to be installed on the host.
+SnapRAID UI works on your existing `snapraid.conf`, parity and content files: nothing is converted, and switching
+back is just as easy. What changes is who runs SnapRAID; make sure only one scheduler does.
+
+| | What it is | Switching to SnapRAID UI |
+|---|---|---|
+| Command line and cron | `snapraid sync` and `scrub` by hand or from a crontab | Add your `snapraid.conf` under *Manage arrays*, move the cron jobs to the [scheduler](https://firsttris.github.io/snapraid-ui/scheduling.html) |
+| snapraid-runner and similar scripts | Scripts that run sync and scrub from cron and send a mail | Same as above; the nightly routine, [sync guard](https://firsttris.github.io/snapraid-ui/scheduling.html#sync-guard) and [notifications](https://firsttris.github.io/snapraid-ui/notifications.html) replace the script |
+| [snapraid-daemon](https://github.com/amadvance/snapraid-daemon) | The SnapRAID author's lean background service with a REST API, a scheduler and a web interface | No switch needed: SnapRAID UI can [hand its jobs to the daemon](https://firsttris.github.io/snapraid-ui/automation.html#snapraid-daemon-experimental) and keeps schedules, notifications, Docker pause and spindown |
+| SnapRAID 12.x from your distribution | The version most distributions still ship | Use the bundled SnapRAID 15: it reads the same parity and content files and adds the structured log SnapRAID UI needs |
+
+## Quick start
+
+SnapRAID UI runs as a single container (`tristanteu/snapraid-ui`, amd64 and arm64) with SnapRAID 15 and `smartctl`
+included, or as a systemd service on the host. You need a Linux server with your data and parity disks mounted.
+
+Pick the way that suits your server:
+
+- **Docker run:** one command, below. Mount your disks at the same paths as on the host, so the paths in
+  `snapraid.conf` stay valid; `--privileged` is only needed for SMART data and the disk power state.
+- **Docker Compose or Podman Quadlet:** the files and steps are under
+  [Installation](https://firsttris.github.io/snapraid-ui/installation.html#docker-compose).
+- **Without Docker:** the [installer](https://firsttris.github.io/snapraid-ui/installation.html#without-docker) sets
+  up a systemd service (amd64, arm64) and builds SnapRAID 15 too, if the host has no 14+. It prints the address and a
+  generated login; run it again to update.
+  `curl -fsSL https://github.com/firsttris/snapraid-ui/releases/latest/download/install.sh | sudo sh`
+- **From an agent:** give Claude Code or another coding agent this repository and SSH access to your server and say:
+  "Set up SnapRAID UI on my server, following the [installation guide](https://firsttris.github.io/snapraid-ui/installation.html)."
 
 ```bash
 docker run -d --name snapraid-ui \
@@ -148,103 +157,94 @@ docker run -d --name snapraid-ui \
   tristanteu/snapraid-ui:latest
 ```
 
-Put your `snapraid.conf` into `./snapraid/` (or add one or set up a new array under *Manage arrays*) and open
-**http://localhost:3000**.
-
-- Mount your disks **at the same paths as on the host**, so the paths in `snapraid.conf` stay valid.
-- `--privileged` is only needed for SMART data and the disk power state.
-- `TZ` sets the time zone your schedules run in (UTC otherwise).
-- Prefer Compose or Podman? See [Installation](https://firsttris.github.io/snapraid-ui/installation.html).
-
-**Without Docker**, as a systemd service on the host (amd64, arm64). It builds SnapRAID 15 too, if the host has no 14+:
-
-```bash
-curl -fsSL https://github.com/firsttris/snapraid-ui/releases/latest/download/install.sh | sudo sh
-```
-
-It prints the address and a generated login. Run it again to update. See
-[Without Docker](https://firsttris.github.io/snapraid-ui/installation.html#without-docker).
+Then open **http://localhost:3000**, and put your `snapraid.conf` into `./snapraid/` or add one or set up a new array
+under *Manage arrays*, as described in [First start](https://firsttris.github.io/snapraid-ui/installation.html#first-start).
+`TZ` sets the time zone your schedules run in, all environment variables are in
+[Configuration](https://firsttris.github.io/snapraid-ui/configuration.html), HTTPS in
+[Reverse proxy](https://firsttris.github.io/snapraid-ui/installation.html#reverse-proxy-and-https) and updates in
+[Updating](https://firsttris.github.io/snapraid-ui/installation.html#updating).
 
 > [!IMPORTANT]
 > Use the bundled SnapRAID rather than your distribution's. The UI reads SnapRAID's structured log, which
 > exists only since version 14.0, and most distributions still ship 12.x. If cron jobs on the host run
 > SnapRAID for the same array, move them to the UI's scheduler.
 
-## 🤖 Ask Claude about your array
+## FAQ
 
-SnapRAID UI has an [MCP](https://modelcontextprotocol.io) endpoint, so Claude and other AI agents can answer
-questions from the real state of your server and from this documentation, and, if you allow it, start a sync when you ask.
+<details>
+<summary><b>I already use SnapRAID. Can I keep my setup?</b></summary>
 
-1. In SnapRAID UI open **Automation → AI agent (MCP)**, switch it on and click *Save*. It only reads until you
-   also tick *Allow actions*.
-2. Copy the command from the card and run it on your computer:
-   ```bash
-   claude mcp add -s user --transport http snapraid http://<your-server>:3000/api/mcp --header "Authorization: Bearer <token>"
-   ```
-3. Start `claude` and ask: *"How is my array doing?"*, *"Why did last night's sync fail?"*,
-   *"How could I set up SnapRAID with the disks in this server?"*
+Yes. Copy your `snapraid.conf` into the data directory and SnapRAID UI picks it up. Parity and content files stay as
+they are, and you can go back to the command line anytime. Turn off cron jobs or scripts like snapraid-runner, so only
+one scheduler runs SnapRAID.
+</details>
 
-Claude Desktop, Cursor, what the agent may do and what to keep in mind:
-[AI agents (MCP)](https://firsttris.github.io/snapraid-ui/automation.html#ai-agents-mcp).
+<details>
+<summary><b>Do I need Docker?</b></summary>
 
-## 📖 Documentation
+No. Run the image (amd64 and arm64) with Docker or Podman, or install SnapRAID UI on the host with the
+[installer](https://firsttris.github.io/snapraid-ui/installation.html#without-docker), as a systemd service. Either way
+you get SnapRAID 14 or newer, which SnapRAID UI needs for its structured log: the image ships 15, the installer uses
+the host's 14+ or builds 15. Most distributions still have 12.x.
+</details>
 
-The full documentation, with search, is at **[firsttris.github.io/snapraid-ui](https://firsttris.github.io/snapraid-ui/)**.
-Its source lives in [docs/](docs/).
+<details>
+<summary><b>Does it wake my disks?</b></summary>
 
-| | |
-|---|---|
-| [Installation](https://firsttris.github.io/snapraid-ui/installation.html) | Docker, Compose, Podman or without Docker, disks and paths, reverse proxy, updates |
-| [Configuration](https://firsttris.github.io/snapraid-ui/configuration.html) | Environment variables, data directory, log retention |
-| [Using SnapRAID UI](https://firsttris.github.io/snapraid-ui/usage.html) | Dashboard, commands, reports, safety stops, command palette |
-| [Scheduling](https://firsttris.github.io/snapraid-ui/scheduling.html) · [Notifications](https://firsttris.github.io/snapraid-ui/notifications.html) | Automate jobs and get told when something goes wrong |
-| [SMART & disk health](https://firsttris.github.io/snapraid-ui/smart.html) · [Logs](https://firsttris.github.io/snapraid-ui/logs.html) | What the UI watches and how to read it |
-| [Managing disks](https://firsttris.github.io/snapraid-ui/disks.html) | Config editor, adding, replacing and removing disks, backup |
-| [Automation](https://firsttris.github.io/snapraid-ui/automation.html) | Docker pause, disk spindown, Home Assistant, Prometheus, AI agents (MCP), snapraid-daemon |
-| [Security](https://firsttris.github.io/snapraid-ui/security.html) · [Troubleshooting](https://firsttris.github.io/snapraid-ui/troubleshooting.html) | Login and exposure, common problems |
-| [Architecture](https://firsttris.github.io/snapraid-ui/architecture.html) · [Development](https://firsttris.github.io/snapraid-ui/development.html) | How it works, API, contributing |
+Only when SnapRAID needs them. Status, protected files and duplicates come from the content file.
+</details>
 
-## ❓ FAQ
+<details>
+<summary><b>Can I open it to the internet?</b></summary>
 
-**I already use SnapRAID. Can I keep my setup?**
-Yes. Copy your `snapraid.conf` into the data directory and SnapRAID UI picks it up. Parity
-and content files stay as they are, and you can go back to the command line anytime.
-Turn off cron jobs or scripts like snapraid-runner, so only one scheduler runs SnapRAID.
-
-**Do I need Docker?**
-No. Run the image (amd64 and arm64) with Docker or Podman, or install SnapRAID UI on the host
-with the [installer](https://firsttris.github.io/snapraid-ui/installation.html#without-docker),
-as a systemd service. Either way you get SnapRAID 14 or newer, which SnapRAID UI needs for its
-structured log: the image ships 15, the installer uses the host's 14+ or builds 15. Most
-distributions still have 12.x.
-
-**Does it wake my disks?**
-Only when SnapRAID needs them. Status, protected files and duplicates come from the
-content file.
-
-**Can I open it to the internet?**
 Turn on the login and put it behind a reverse proxy with HTTPS, see
 [Security](https://firsttris.github.io/snapraid-ui/security.html).
+</details>
 
-**SnapRAID UI or snapraid-daemon?**
-[snapraid-daemon](https://github.com/amadvance/snapraid-daemon) is Andrea Mazzoleni's lean
-background service with a REST API, a scheduler and a web interface. SnapRAID UI is the
-full app around SnapRAID (see [Features](#-features)). You don't have to choose: SnapRAID UI
-can hand its jobs to the daemon.
+<details>
+<summary><b>SnapRAID UI or snapraid-daemon?</b></summary>
 
-**Is this an official SnapRAID project?**
+[snapraid-daemon](https://github.com/amadvance/snapraid-daemon) is Andrea Mazzoleni's lean background service with a
+REST API, a scheduler and a web interface. SnapRAID UI is the full app around SnapRAID (see [Features](#features)). You
+don't have to choose: SnapRAID UI can hand its jobs to the daemon.
+</details>
+
+<details>
+<summary><b>Is this an official SnapRAID project?</b></summary>
+
 No, it's independent and runs the unchanged `snapraid` binary.
+</details>
 
-**How did this start?**
+<details>
+<summary><b>How did this start?</b></summary>
+
 As a web UI for SnapRAID. In December 2025 we proposed machine-readable output for it
-([amadvance/snapraid#28](https://github.com/amadvance/snapraid/pull/28)); Andrea suggested
-log tags instead and merged ours on December 10
-([#29](https://github.com/amadvance/snapraid/pull/29)). snapraid-daemon followed on
-December 23.
+([amadvance/snapraid#28](https://github.com/amadvance/snapraid/pull/28)); Andrea suggested log tags instead and merged
+ours on December 10 ([amadvance/snapraid#29](https://github.com/amadvance/snapraid/pull/29)). snapraid-daemon followed
+on December 23.
+</details>
 
-## 🛠️ Development
+## Documentation
 
-Requires Bun (the version in `package.json`); the end-to-end tests run on Bun too.
+Everything in detail, with search: **https://firsttris.github.io/snapraid-ui/**. To get started
+[Installation](https://firsttris.github.io/snapraid-ui/installation.html) and
+[Using SnapRAID UI](https://firsttris.github.io/snapraid-ui/usage.html), for the day to day
+[Scheduling](https://firsttris.github.io/snapraid-ui/scheduling.html),
+[Notifications](https://firsttris.github.io/snapraid-ui/notifications.html) and
+[Managing disks](https://firsttris.github.io/snapraid-ui/disks.html), when something goes wrong
+[Troubleshooting](https://firsttris.github.io/snapraid-ui/troubleshooting.html). Its source lives in [docs/](docs/).
+
+## Development
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![Hono](https://img.shields.io/badge/Hono-e36002?logo=hono&logoColor=white)](https://hono.dev)
+[![TanStack](https://img.shields.io/badge/TanStack-Start%20%7C%20Router-ff4154?logo=reactquery&logoColor=white)](https://tanstack.com/start)
+[![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](https://react.dev)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-shadcn%2Fui-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+
+Requirements: Bun in the version from `packageManager` in `package.json`, Git, and `gcc` and `make` for the demo sandbox, which builds its own
+SnapRAID, so you need no real array.
 
 ```bash
 git clone https://github.com/firsttris/snapraid-ui && cd snapraid-ui
@@ -252,23 +252,36 @@ bun install
 bun run demo   # sandbox with fake disks, no real array needed
 ```
 
-The frontend runs on http://localhost:3000, the API on http://localhost:8080. Built with Bun + Hono,
-React 19, TanStack Start, Tailwind CSS and shadcn/ui. See [Development](https://firsttris.github.io/snapraid-ui/development.html) for the
-project layout, tests and translations.
+The frontend runs on http://localhost:3000, the API on http://localhost:8080. There is no database: all state lives in
+JSON and log files in the data directory.
 
-## 🤝 Contributing
+How it fits together is described in [Architecture](https://firsttris.github.io/snapraid-ui/architecture.html),
+everything else in [Development](https://firsttris.github.io/snapraid-ui/development.html).
 
-Issues and pull requests are welcome. Please run `bunx biome check`, `bun run typecheck` and the tests
-(`bun test` in `apps/server/`, `bun run test` in `apps/web/`) before opening a pull request.
-Changes to jobs, schedules or the Docker image are also covered by the end-to-end tests in `e2e/`,
-which CI runs against the local build and the image; see [Development](https://firsttris.github.io/snapraid-ui/development.html#end-to-end-tests) to run them locally.
+| Package | Contents |
+|---|---|
+| `apps/server` | Backend (Bun + Hono): REST API and WebSocket, job runner, scheduler, SnapRAID engine (CLI and snapraid-daemon), notifications, SMART, MCP server, Home Assistant, Prometheus |
+| `apps/web` | Frontend: React 19, TanStack Start / Router / Query, Tailwind CSS, shadcn/ui, translations with Paraglide JS |
+| `packages/shared` | `@snapraid-ui/shared`: types and logic used by both sides, such as the SMART assessment and the fill-up forecast |
+| `e2e` | End-to-end tests (Playwright) against real SnapRAID and snapraid-daemon, also against the Docker image |
+| `docker` | Dockerfile, Compose file and Podman Quadlet units |
+| `scripts` | Standalone binary, installer, demo sandbox |
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `bunx biome check`, `bun run typecheck` and the tests (`bun test` in
+`apps/server/`, `bun run test` in `apps/web/`) before opening a pull request. Changes to jobs, schedules or the Docker
+image are also covered by the end-to-end tests in `e2e/`, which CI runs against the local build and the image; see
+[Development](https://firsttris.github.io/snapraid-ui/development.html#end-to-end-tests) to run them locally.
+You don't have to code to help: translations and reports from your own array help just as much.
 
 ---
 
 <div align="center">
 
-⭐ Like SnapRAID UI? A [star on GitHub](https://github.com/firsttris/snapraid-ui) helps others find it.<br>
-🐛 [Report a bug](https://github.com/firsttris/snapraid-ui/issues/new) · 💡 [Request a feature](https://github.com/firsttris/snapraid-ui/issues/new)
+⭐ **Like SnapRAID UI?** A [star on GitHub](https://github.com/firsttris/snapraid-ui) helps others find it.
+
+[Report a bug](https://github.com/firsttris/snapraid-ui/issues/new) &nbsp;·&nbsp; [Request a feature](https://github.com/firsttris/snapraid-ui/issues/new) &nbsp;·&nbsp; [Documentation](https://firsttris.github.io/snapraid-ui/)
 
 <sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors<br>
 Changed versions you pass on or run for others must offer their source code under the AGPL; a commercial license without these obligations is available via <a href="https://teufel-it.de">teufel-it.de</a>.<br>
