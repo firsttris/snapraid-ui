@@ -1,6 +1,7 @@
 # Documentation as a website: https://firsttris.github.io/snapraid-ui/
-# Source is docs/, built with MkDocs Material (.github/workflows/docs.yml).
-# Locally: pip install -r requirements-docs.txt && mkdocs serve
+# The source is docs/, built with Zensical (.github/workflows/docs.yml), the successor of MkDocs
+# Material; it reads this file as it is (https://zensical.org/docs/setup/basics/).
+# Locally: pip install -r requirements-docs.txt && zensical serve
 site_name: SnapRAID UI
 site_description: >-
   SnapRAID UI, a web interface for SnapRAID: run and schedule sync, scrub and
@@ -19,7 +20,8 @@ docs_dir: docs
 use_directory_urls: false
 
 nav:
-  - Overview: README.md
+  - Start: index.md
+  - Overview: overview.md
   - Getting started:
       - Installation: installation.md
       - Configuration: configuration.md
@@ -39,6 +41,8 @@ nav:
 
 theme:
   name: material
+  # Preview picture when a link is shared, structured data on the home page (overrides/main.html)
+  custom_dir: overrides
   language: en
   logo: assets/icon.svg
   favicon: assets/favicon.png
@@ -77,14 +81,10 @@ theme:
 
 extra_css:
   - assets/stylesheets/extra.css
+  - assets/stylesheets/startseite.css
 
 plugins:
-  - search:
-      lang: en
-  - git-revision-date-localized:
-      type: date
-      locale: en
-      fallback_to_build_date: true
+  - search
 
 markdown_extensions:
   - admonition
@@ -105,9 +105,6 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
-  - pymdownx.emoji:
-      emoji_index: !!python/name:material.extensions.emoji.twemoji
-      emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 extra:
   social:

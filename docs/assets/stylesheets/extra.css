@@ -8,6 +8,8 @@
 [data-md-color-scheme="slate"] {
   --md-primary-fg-color: #101828;
   --md-accent-fg-color: #00d3f2;
+  /* Links in the light cyan, the theme's own link color is too dark on this ground */
+  --md-typeset-a-color: #00d3f2;
 }
 /* Screenshots: rounded corners and a shadow, never wider than the text */
 .md-typeset img {
@@ -19,4 +21,16 @@
 /* Wide tables (environment variables, API reference, events) */
 .md-typeset table:not([class]) {
   font-size: .75rem;
+}
+/* Dark: a black shadow disappears on the dark ground, so a thin light edge and a soft glow */
+[data-md-color-scheme="slate"] .md-typeset img {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.16),
+    0 0 20px 1px rgb(255 255 255 / 0.08);
+}
+/* Dark: the main button in the app's light cyan with dark text, so it stands out on the dark page */
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary {
+  background-color: #00d3f2;
+  border-color: #00d3f2;
+  color: #101828;
 }
