@@ -107,7 +107,9 @@ const docPages = async (docsDir: string) => {
   } catch {
     // No documentation shipped, e.g. a backend run outside the repository
   }
-  return pages.sort((a, b) => a.page === "README" ? -1 : b.page === "README" ? 1 : a.page.localeCompare(b.page));
+  // The overview with its table of the pages first; index is the website's home page in pictures
+  const FIRST = "overview";
+  return pages.sort((a, b) => a.page === FIRST ? -1 : b.page === FIRST ? 1 : a.page.localeCompare(b.page));
 };
 
 const readDocPage = async (docsDir: string, page: string): Promise<string | null> => {
