@@ -271,7 +271,7 @@ test("mcp - get_changes waits for a running job", async () => {
 test("mcp - the documentation is a tool and resources", async () => {
   const { client, call, close } = await setup();
   const pages = JSON.parse((await call("read_documentation")).text) as { page: string; title: string }[];
-  expect(pages[0].page).toEqual("README");
+  expect(pages[0].page).toEqual("overview");
   expect(pages.some((page) => page.page === "disks")).toBeTruthy();
 
   expect((await call("read_documentation", { page: "security" })).text).toContain("# Security");

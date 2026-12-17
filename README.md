@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>SnapRAID UI</h1>
+<h1>Your SnapRAID array at a glance, not in a log file.</h1>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -14,12 +14,9 @@ any browser. One Docker image with SnapRAID 15 included, or one installer, witho
 
 [![CI](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/firsttris/snapraid-ui?logo=github&label=release)](https://github.com/firsttris/snapraid-ui/releases/latest)
-[![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/snapraid-ui?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/snapraid-ui)
-[![Image Size](https://img.shields.io/docker/image-size/tristanteu/snapraid-ui/latest?logo=docker&logoColor=white&label=image)](https://hub.docker.com/r/tristanteu/snapraid-ui)
-[![Platforms](https://img.shields.io/badge/platform-amd64%20%7C%20arm64-lightgrey)](https://hub.docker.com/r/tristanteu/snapraid-ui/tags)
-[![SnapRAID](https://img.shields.io/badge/SnapRAID-15.x-2ea44f)](https://www.snapraid.it/)
-[![Docs](https://img.shields.io/badge/docs-firsttris.github.io-4f46e5?logo=materialformkdocs&logoColor=white)](https://firsttris.github.io/snapraid-ui/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-firsttris.github.io%2Fsnapraid--ui-4f46e5?logo=zensical&logoColor=white)](https://firsttris.github.io/snapraid-ui/)
+[![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/snapraid-ui?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/snapraid-ui)
 
 [Why?](#why-snapraid-ui) •
 [Features](#features) •
@@ -28,9 +25,11 @@ any browser. One Docker image with SnapRAID 15 included, or one installer, witho
 [Documentation](https://firsttris.github.io/snapraid-ui/) •
 [Development](#development)
 
-📖 **[Documentation with screenshots](https://firsttris.github.io/snapraid-ui/)**: every page of the UI, installation and automation, without installing anything
+🖼️ **[Tour in pictures](https://firsttris.github.io/snapraid-ui/)**: dashboard, integrity, SMART, schedules and restoring files, without installing anything
 
-<sub>Available in English, German and Italian. **Want SnapRAID UI in your language? [Open an issue](https://github.com/firsttris/snapraid-ui/issues/new)**; the texts live in `apps/web/messages/`.</sub>
+🤖 **Let an agent set it up**: give Claude Code or another coding agent this repository and SSH access to your server, see [Quick start](#quick-start)
+
+<sub>Deutsch: SnapRAID UI ist eine selbst gehostete Weboberfläche für SnapRAID: Sync, Scrub und Zeitpläne, SMART-Werte, Benachrichtigungen, Dateien wiederherstellen und Platten tauschen, im Browser statt per Cron und Logdatei. Die Oberfläche gibt es auf Deutsch, Englisch und Italienisch, die [Dokumentation](https://firsttris.github.io/snapraid-ui/) auf Englisch. **Want SnapRAID UI in your language? [Open an issue](https://github.com/firsttris/snapraid-ui/issues/new)**; the texts live in `apps/web/messages/`.</sub>
 
 </div>
 
@@ -140,7 +139,7 @@ Pick the way that suits your server:
   up a systemd service (amd64, arm64) and builds SnapRAID 15 too, if the host has no 14+. It prints the address and a
   generated login; run it again to update.
   `curl -fsSL https://github.com/firsttris/snapraid-ui/releases/latest/download/install.sh | sudo sh`
-- **From an agent:** give Claude Code or another coding agent this repository and SSH access to your server and say:
+- **From an agent:** Give Claude Code or another coding agent this repository and SSH access to your server and say:
   "Set up SnapRAID UI on my server, following the [installation guide](https://firsttris.github.io/snapraid-ui/installation.html)."
 
 ```bash
@@ -232,7 +231,8 @@ Everything in detail, with search: **https://firsttris.github.io/snapraid-ui/**.
 [Scheduling](https://firsttris.github.io/snapraid-ui/scheduling.html),
 [Notifications](https://firsttris.github.io/snapraid-ui/notifications.html) and
 [Managing disks](https://firsttris.github.io/snapraid-ui/disks.html), when something goes wrong
-[Troubleshooting](https://firsttris.github.io/snapraid-ui/troubleshooting.html). Its source lives in [docs/](docs/).
+[Troubleshooting](https://firsttris.github.io/snapraid-ui/troubleshooting.html). Its source lives in [docs/](docs/), built with
+Zensical.
 
 ## Development
 
@@ -242,6 +242,7 @@ Everything in detail, with search: **https://firsttris.github.io/snapraid-ui/**.
 [![TanStack](https://img.shields.io/badge/TanStack-Start%20%7C%20Router-ff4154?logo=reactquery&logoColor=white)](https://tanstack.com/start)
 [![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](https://react.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-shadcn%2Fui-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![SnapRAID](https://img.shields.io/badge/SnapRAID-15.x-2ea44f)](https://www.snapraid.it/)
 
 Requirements: Bun in the version from `packageManager` in `package.json`, Git, and `gcc` and `make` for the demo sandbox, which builds its own
 SnapRAID, so you need no real array.
