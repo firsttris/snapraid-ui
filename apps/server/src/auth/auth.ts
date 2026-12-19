@@ -169,7 +169,7 @@ export const createAuth = async (options: AuthOptions) => {
     }
   };
 
-  const body = (c: Context): Promise<Record<string, unknown>> => c.req.json().catch(() => ({}));
+  const body = (c: Context): Promise<Record<string, unknown>> => c.req.json<Record<string, unknown>>().catch(() => ({}));
 
   const routes = new Hono();
 

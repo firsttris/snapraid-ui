@@ -38,7 +38,7 @@ config.get("/", async (c) => {
 
 // POST /api/config - Save app config
 config.post("/", async (c) => {
-  const body = await c.req.json();
+  const body = await c.req.json<Parameters<typeof saveAppConfig>[0]>();
   await saveAppConfig(body);
   return c.json({ success: true });
 });
@@ -67,7 +67,7 @@ config.post("/restore", async (c) => {
 
 // POST /api/config/add - Add an existing SnapRAID config file
 config.post("/add", async (c) => {
-  const { name, path, enabled = true } = await c.req.json();
+  const { name, path, enabled = true } = await c.req.json<{ name?: string; path?: string; enabled?: boolean }>();
 
   if (!name?.trim() || !path?.trim()) {
     return c.json({ error: "Missing name or path" }, 400);
@@ -91,7 +91,7 @@ config.post("/add", async (c) => {
 
 // POST /api/config/create - Create a new config file in BASE_PATH from a template and add it
 config.post("/create", async (c) => {
-  const { name, fileName } = await c.req.json();
+  const { name, fileName } = await c.req.json<{ name?: string; fileName?: string }>();
 
   if (!name?.trim() || !fileName?.trim()) {
     return c.json({ error: "Missing name or file name" }, 400);
@@ -122,7 +122,7 @@ config.post("/create", async (c) => {
 
 // POST /api/config/update - Rename or enable/disable a SnapRAID config
 config.post("/update", async (c) => {
-  const { path, name, enabled } = await c.req.json();
+  const { path, name, enabled } = await c.req.json<{ path?: string; name?: string; enabled?: boolean }>();
 
   if (!path) {
     return c.json({ error: "Missing path" }, 400);
@@ -146,7 +146,7 @@ config.post("/update", async (c) => {
 
 // POST /api/config/remove - Remove a SnapRAID config from the UI, the file is kept
 config.post("/remove", async (c) => {
-  const { path } = await c.req.json();
+  const { path } = await c.req.json<{ path?: string }>();
 
   if (!path) {
     return c.json({ error: "Missing path" }, 400);
