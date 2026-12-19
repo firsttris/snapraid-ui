@@ -271,7 +271,7 @@ snapraid.post("/restore", async (c) => {
 
 // POST /api/snapraid/heal - fix -e, then scrub -p bad, one after the other
 snapraid.post("/heal", async (c) => {
-  const { configPath: relativePath } = await c.req.json();
+  const { configPath: relativePath } = await c.req.json<{ configPath?: string }>();
   if (!relativePath) {
     return c.json({ error: "Missing configPath" }, 400);
   }
@@ -309,7 +309,7 @@ export const startExternalJob = async (configPath: string, command: "sync" | "sc
 
 // POST /api/snapraid/execute - Execute SnapRAID command
 snapraid.post("/execute", async (c) => {
-  const { command, configPath: relativePath, args = [] } = await c.req.json();
+  const { command, configPath: relativePath, args = [] } = await c.req.json<{ command?: SnapRaidCommand; configPath?: string; args?: string[] }>();
 
   if (!command || !relativePath) {
     return c.json({ error: "Missing command or configPath" }, 400);
@@ -326,7 +326,7 @@ snapraid.post("/execute", async (c) => {
 // POST /api/snapraid/remove-data-disk - Remove a data disk the way the SnapRAID FAQ describes:
 // point it to an empty directory, `sync -E`, then drop it from the config once the sync succeeded
 snapraid.post("/remove-data-disk", async (c) => {
-  const { configPath: relativePath, diskName } = await c.req.json();
+  const { configPath: relativePath, diskName } = await c.req.json<{ configPath?: string; diskName?: string }>();
 
   if (!relativePath || !diskName) {
     return c.json({ error: "Missing configPath or diskName" }, 400);
@@ -426,7 +426,7 @@ snapraid.get("/usage-history", async (c) => {
 
 // POST /api/snapraid/validate - Validate SnapRAID config
 snapraid.post("/validate", async (c) => {
-  const { configPath: relativePath } = await c.req.json();
+  const { configPath: relativePath } = await c.req.json<{ configPath?: string }>();
 
   if (!relativePath) {
     return c.json({ error: "Missing configPath" }, 400);

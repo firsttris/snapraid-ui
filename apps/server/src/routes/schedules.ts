@@ -48,7 +48,7 @@ schedules.post("/", async (c) => {
   }
 
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<Partial<Parameters<Scheduler["createSchedule"]>[0]>>();
     
     // Validate required fields
     if (!body.name || !body.command || !body.configPath || !body.cronExpression) {
@@ -85,7 +85,7 @@ schedules.put("/:id", async (c) => {
   const id = c.req.param("id");
 
   try {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<Scheduler["updateSchedule"]>[1]>();
     const schedule = await state.scheduler.updateSchedule(id, body);
     return c.json(schedule);
   } catch (error) {

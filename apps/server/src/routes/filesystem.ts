@@ -53,7 +53,7 @@ filesystem.get("/read", async (c) => {
 
 // POST /api/filesystem/write - Write file content
 filesystem.post("/write", async (c) => {
-  const { path, content } = await c.req.json();
+  const { path, content } = await c.req.json<{ path?: string; content?: string }>();
 
   if (!path || content === undefined) {
     return c.json({ error: "Missing path or content" }, 400);

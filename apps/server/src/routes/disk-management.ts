@@ -16,7 +16,7 @@ class ParityLevelError extends Error {}
 
 // POST /api/snapraid/add-data-disk - Add a data disk to SnapRAID config
 diskManagement.post("/add-data-disk", async (c) => {
-  const { configPath: relativePath, diskName, diskPath } = await c.req.json();
+  const { configPath: relativePath, diskName, diskPath } = await c.req.json<{ configPath?: string; diskName?: string; diskPath?: string }>();
 
   if (!relativePath || !diskName || !diskPath) {
     return c.json({ error: "Missing configPath, diskName, or diskPath" }, 400);
@@ -91,7 +91,7 @@ diskManagement.post("/add-data-disk", async (c) => {
 
 // POST /api/snapraid/add-parity-disk - Add a parity disk to SnapRAID config
 diskManagement.post("/add-parity-disk", async (c) => {
-  const { configPath: relativePath, parityPath } = await c.req.json();
+  const { configPath: relativePath, parityPath } = await c.req.json<{ configPath?: string; parityPath?: string }>();
 
   if (!relativePath || !parityPath) {
     return c.json({ error: "Missing configPath or parityPath" }, 400);
@@ -152,7 +152,7 @@ diskManagement.post("/add-parity-disk", async (c) => {
 // POST /api/snapraid/remove-disk - Remove the highest parity level from SnapRAID config.
 // Data disks need a `sync -E` in between, see POST /api/snapraid/remove-data-disk
 diskManagement.post("/remove-disk", async (c) => {
-  const { configPath: relativePath, diskType, level } = await c.req.json();
+  const { configPath: relativePath, diskType, level } = await c.req.json<{ configPath?: string; diskType?: string; level?: number }>();
 
   if (!relativePath) {
     return c.json({ error: "Missing required parameters" }, 400);

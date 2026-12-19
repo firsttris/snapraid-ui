@@ -66,7 +66,7 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
 
   // POST /api/snapraid/replace-disk - Point the disk to its new location and start `fix -d`
   routes.post("/replace-disk", async (c) => {
-    const { configPath, diskName, newPath } = await c.req.json();
+    const { configPath, diskName, newPath } = await c.req.json<{ configPath?: string; diskName?: string; newPath?: string }>();
     if (!configPath || !diskName || !newPath?.trim()) {
       return c.json({ error: "Missing configPath, diskName or newPath" }, 400);
     }

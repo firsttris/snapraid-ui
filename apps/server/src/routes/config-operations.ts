@@ -10,7 +10,7 @@ const configOperations = new Hono();
 
 // POST /api/snapraid/add-exclude - Add an exclude pattern to SnapRAID config
 configOperations.post("/add-exclude", async (c) => {
-  const { configPath: relativePath, pattern } = await c.req.json();
+  const { configPath: relativePath, pattern } = await c.req.json<{ configPath?: string; pattern?: string }>();
 
   if (!relativePath || !pattern) {
     return c.json({ error: "Missing configPath or pattern" }, 400);
@@ -71,7 +71,7 @@ configOperations.post("/add-exclude", async (c) => {
 
 // POST /api/snapraid/remove-exclude - Remove an exclude pattern from SnapRAID config
 configOperations.post("/remove-exclude", async (c) => {
-  const { configPath: relativePath, pattern } = await c.req.json();
+  const { configPath: relativePath, pattern } = await c.req.json<{ configPath?: string; pattern?: string }>();
 
   if (!relativePath || !pattern) {
     return c.json({ error: "Missing configPath or pattern" }, 400);
@@ -100,7 +100,7 @@ configOperations.post("/remove-exclude", async (c) => {
 
 // POST /api/snapraid/set-pool - Set pool directory in SnapRAID config
 configOperations.post("/set-pool", async (c) => {
-  const { configPath: relativePath, poolPath } = await c.req.json();
+  const { configPath: relativePath, poolPath } = await c.req.json<{ configPath?: string; poolPath?: string }>();
 
   if (!relativePath) {
     return c.json({ error: "Missing configPath" }, 400);
@@ -176,7 +176,7 @@ const PARITY_LINE = /^(parity|[2-6]-parity|z-parity)\s/;
 
 // POST /api/snapraid/add-content - Add a content file to SnapRAID config
 configOperations.post("/add-content", async (c) => {
-  const { configPath: relativePath, contentPath } = await c.req.json();
+  const { configPath: relativePath, contentPath } = await c.req.json<{ configPath?: string; contentPath?: string }>();
 
   if (!relativePath || !contentPath?.trim()) {
     return c.json({ error: "Missing configPath or contentPath" }, 400);
@@ -204,7 +204,7 @@ configOperations.post("/add-content", async (c) => {
 
 // POST /api/snapraid/remove-content - Remove a content file from SnapRAID config
 configOperations.post("/remove-content", async (c) => {
-  const { configPath: relativePath, contentPath } = await c.req.json();
+  const { configPath: relativePath, contentPath } = await c.req.json<{ configPath?: string; contentPath?: string }>();
 
   if (!relativePath || !contentPath) {
     return c.json({ error: "Missing configPath or contentPath" }, 400);
@@ -232,7 +232,7 @@ const OPTIONS: Record<string, RegExp> = {
 
 // POST /api/snapraid/set-option - Set or remove (value null) autosave or blocksize
 configOperations.post("/set-option", async (c) => {
-  const { configPath: relativePath, option, value } = await c.req.json();
+  const { configPath: relativePath, option, value } = await c.req.json<{ configPath?: string; option: string; value: number | null }>();
 
   if (!relativePath || !(option in OPTIONS)) {
     return c.json({ error: "Missing configPath or unknown option" }, 400);
@@ -269,7 +269,7 @@ configOperations.post("/set-option", async (c) => {
 // POST /api/snapraid/smartignore - Ignore a SMART attribute on a disk ("*": all disks), or stop
 // ignoring it: { configPath, disk, attribute, ignore }
 configOperations.post("/smartignore", async (c) => {
-  const { configPath: relativePath, disk, attribute, ignore } = await c.req.json();
+  const { configPath: relativePath, disk, attribute, ignore } = await c.req.json<{ configPath?: string; disk?: unknown; attribute?: unknown; ignore?: unknown }>();
 
   if (!relativePath || typeof disk !== "string" || typeof attribute !== "string" || typeof ignore !== "boolean") {
     return c.json({ error: "Missing configPath, disk, attribute or ignore" }, 400);
