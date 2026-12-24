@@ -1,16 +1,23 @@
 import type { SnapRaidCommand } from '@shared/types'
 import {
   createContext,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
 } from 'react'
-import { BackupDialog } from '../components/BackupDialog'
-import { ConfigManager } from '../components/ConfigManager'
 import { useConfig } from './queries'
+
+// Only loaded when it is opened
+const ConfigManager = lazy(() =>
+  import('../components/ConfigManager').then((module) => ({
+    default: module.ConfigManager,
+  })),
+)
 
 const SIDEBAR_KEY = 'snapraid-ui-sidebar'
 
@@ -21,7 +28,7 @@ interface AppShellContextValue {
   setMobileNavOpen: (open: boolean) => void
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
-  openConfigDialog: (dialog: 'manager' | 'backup') => void
+  openArrayManager: () => void
   // A command picked in the palette, run by the dashboard once it is mounted
   pendingCommand: SnapRaidCommand | null
   requestCommand: (command: SnapRaidCommand) => void
@@ -39,7 +46,7 @@ export const isSidebarDocked = () =>
   window.matchMedia('(min-width: 1024px)').matches
 
 /**
- * State of the app frame: sidebar, command palette and the dialogs for arrays and backup,
+ * State of the app frame: sidebar, command palette and the dialog for arrays,
  * which the sidebar and the pages open alike
  */
 export const AppShellProvider = ({ children }: { children: ReactNode }) => {
@@ -47,9 +54,7 @@ export const AppShellProvider = ({ children }: { children: ReactNode }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [configDialog, setConfigDialog] = useState<'manager' | 'backup' | null>(
-    null,
-  )
+  const [managerOpen, setManagerOpen] = useState(false)
   const [pendingCommand, setPendingCommand] = useState<SnapRaidCommand | null>(
     null,
   )
@@ -99,7 +104,7 @@ export const AppShellProvider = ({ children }: { children: ReactNode }) => {
       setMobileNavOpen,
       paletteOpen,
       setPaletteOpen,
-      openConfigDialog: setConfigDialog,
+      openArrayManager: () => setManagerOpen(true),
       pendingCommand,
       requestCommand: setPendingCommand,
       clearPendingCommand: () => setPendingCommand(null),
@@ -110,14 +115,13 @@ export const AppShellProvider = ({ children }: { children: ReactNode }) => {
   return (
     <AppShellContext.Provider value={value}>
       {children}
-      {configDialog === 'manager' && config && (
-        <ConfigManager
-          config={config.snapraidConfigs}
-          onClose={() => setConfigDialog(null)}
-        />
-      )}
-      {configDialog === 'backup' && (
-        <BackupDialog onClose={() => setConfigDialog(null)} />
+      {managerOpen && config && (
+        <Suspense>
+          <ConfigManager
+            config={config.snapraidConfigs}
+            onClose={() => setManagerOpen(false)}
+          />
+        </Suspense>
       )}
     </AppShellContext.Provider>
   )

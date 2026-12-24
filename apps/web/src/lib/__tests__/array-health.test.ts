@@ -1,9 +1,6 @@
 import type { LastRun, SnapRaidStatus } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import {
-  getArrayHealth,
-  protectedAsOf,
-} from '../../components/ArrayHealthPanel'
+import { getArrayHealth, protectedAsOf } from '../array-health'
 
 const DAY = 24 * 60 * 60 * 1000
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()

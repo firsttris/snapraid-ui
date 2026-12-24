@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ArrayRouteImport } from './routes/array'
 import { Route as AutomationRouteImport } from './routes/automation'
+import { Route as BackupRouteImport } from './routes/backup'
 import { Route as ChangesRouteImport } from './routes/changes'
 import { Route as DuplicatesRouteImport } from './routes/duplicates'
 import { Route as FilesRouteImport } from './routes/files'
@@ -36,6 +37,11 @@ const ArrayRoute = ArrayRouteImport.update({
 const AutomationRoute = AutomationRouteImport.update({
   id: '/automation',
   path: '/automation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BackupRoute = BackupRouteImport.update({
+  id: '/backup',
+  path: '/backup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChangesRoute = ChangesRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/array': typeof ArrayRoute
   '/automation': typeof AutomationRoute
+  '/backup': typeof BackupRoute
   '/changes': typeof ChangesRoute
   '/duplicates': typeof DuplicatesRoute
   '/files': typeof FilesRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/array': typeof ArrayRoute
   '/automation': typeof AutomationRoute
+  '/backup': typeof BackupRoute
   '/changes': typeof ChangesRoute
   '/duplicates': typeof DuplicatesRoute
   '/files': typeof FilesRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/array': typeof ArrayRoute
   '/automation': typeof AutomationRoute
+  '/backup': typeof BackupRoute
   '/changes': typeof ChangesRoute
   '/duplicates': typeof DuplicatesRoute
   '/files': typeof FilesRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/array'
     | '/automation'
+    | '/backup'
     | '/changes'
     | '/duplicates'
     | '/files'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/array'
     | '/automation'
+    | '/backup'
     | '/changes'
     | '/duplicates'
     | '/files'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/array'
     | '/automation'
+    | '/backup'
     | '/changes'
     | '/duplicates'
     | '/files'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ArrayRoute: typeof ArrayRoute
   AutomationRoute: typeof AutomationRoute
+  BackupRoute: typeof BackupRoute
   ChangesRoute: typeof ChangesRoute
   DuplicatesRoute: typeof DuplicatesRoute
   FilesRoute: typeof FilesRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/automation'
       fullPath: '/automation'
       preLoaderRoute: typeof AutomationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/backup': {
+      id: '/backup'
+      path: '/backup'
+      fullPath: '/backup'
+      preLoaderRoute: typeof BackupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/changes': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ArrayRoute: ArrayRoute,
   AutomationRoute: AutomationRoute,
+  BackupRoute: BackupRoute,
   ChangesRoute: ChangesRoute,
   DuplicatesRoute: DuplicatesRoute,
   FilesRoute: FilesRoute,

@@ -22,10 +22,10 @@ The sidebar on the left holds everything that is not specific to one page:
 | Element | What it does |
 |---|---|
 | *Active array* | Switches the SnapRAID array that all pages work on. Hidden arrays are not listed. The dropdown also has *Configuration* and *Manage arrays*. You can't switch while a job is running. |
-| *Overview* | Links to the pages *Dashboard*, *[Integrity](#integrity)*, *SMART*, *Schedules*, *Logs*, *Notifications* and *Automation*. |
+| *Overview* | Links to the pages *Dashboard*, *Health* (with the tabs *[Integrity](#integrity)* and *[SMART](smart.md)*), *Schedules* and *Logs*. |
 | *Files* | *Changes*, *Protected files* and *Duplicates*: the files on the data disks of the active array, see [Files](#files). |
 | *Array* | *Configuration* opens the page with the `snapraid.conf` of the active array, *Manage arrays* lets you add, set up, rename, show or hide arrays. See [Disks & configurations](disks.md). |
-| *Backup* | Downloads or restores all settings in one file, see [Backup and restore](disks.md#backup-and-restore). |
+| *Settings* | At the bottom, with the tabs *[Notifications](notifications.md)*, *[Automation](automation.md)* and *[Backup](disks.md#backup-and-restore)*. |
 | User box | Shown only when the login is enabled: your username and a *Log out* button. See [Security](security.md). |
 
 Your browser remembers the selected configuration and whether the sidebar is open. Below 1024 px (phones and tablets) the sidebar is hidden and opens over the page from the button at the top left; the version is shown at its bottom.
@@ -56,7 +56,7 @@ Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) or cli
 |---|---|
 | *SnapRAID commands* | Sync, Scrub, Check, Touch. Picking one opens the dashboard and starts the command there, including its dialog (for example the sync preview). Disabled while a job is running. |
 | *Navigation* | The pages from the sidebar, including *Configuration*. *Integrity* is also found with *status*, *Changes* with *diff*, *undelete*, *fix* or *recover*, *Protected files* with *list* and *Duplicates* with *dup*. |
-| *Arrays* | *Switch to "…"* for every other shown array, *Manage arrays* and *Backup* |
+| *Arrays* | *Switch to "…"* for every other shown array, *Manage arrays* |
 | *Settings* | *Theme: Light / Dark / System* |
 
 *Pool* is only available in the dashboard's *More commands* menu, when the config has a `pool` directory.
@@ -184,7 +184,7 @@ Regular scrubs are best run by a schedule, see [Scheduling](scheduling.md).
 
 ### Integrity
 
-*Integrity* in the sidebar (or *Details* on the dashboard's health card) shows the details of `snapraid status`, the same status as the dashboard:
+*Health* in the sidebar (or *Details* on the dashboard's health card) opens *Integrity*. It shows the details of `snapraid status`, the same status as the dashboard:
 
 <img src="screenshots/integrity.png" alt="Integrity page" width="900">
 

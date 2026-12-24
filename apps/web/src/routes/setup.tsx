@@ -118,7 +118,7 @@ function SetupPage() {
 }
 
 function ChooseStep({ onNew }: { onNew: () => void }) {
-  const { openConfigDialog } = useAppShell()
+  const { openArrayManager } = useAppShell()
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="gap-4 p-6">
@@ -132,7 +132,7 @@ function ChooseStep({ onNew }: { onNew: () => void }) {
           </p>
         </div>
         <div className="mt-auto">
-          <Button variant="outline" onClick={() => openConfigDialog('manager')}>
+          <Button variant="outline" onClick={() => openArrayManager()}>
             {m.setup_existing_button()}
           </Button>
         </div>

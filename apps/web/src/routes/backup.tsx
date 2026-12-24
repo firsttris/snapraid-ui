@@ -1,22 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
 import { Download, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { errorMessage, useFeedback } from '../components/Feedback'
+import { PageLayout } from '../components/PageLayout'
+import { Button } from '../components/ui/button'
+import { Card, CardContent } from '../components/ui/card'
 import { downloadBackup, restoreBackup } from '../lib/api/config'
 import * as m from '../paraglide/messages'
-import { errorMessage, useFeedback } from './Feedback'
-import { Button } from './ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog'
+
+export const Route = createFileRoute('/backup')({
+  component: BackupPage,
+})
 
 /**
  * Download the settings as one file and restore them, e.g. to move to a new server
  */
-export const BackupDialog = ({ onClose }: { onClose: () => void }) => {
+function BackupPage() {
   const { confirm, toast } = useFeedback()
   const queryClient = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -68,43 +68,39 @@ export const BackupDialog = ({ onClose }: { onClose: () => void }) => {
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{m.backup_title()}</DialogTitle>
-          <DialogDescription>{m.backup_description()}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={download}>
-            <Download />
-            {m.backup_download()}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
-          >
-            <Upload />
-            {m.backup_restore()}
-          </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) restore(file)
-            }}
-          />
-        </div>
-      </DialogContent>
-    </Dialog>
+    <PageLayout title={m.backup_title()}>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            {m.backup_description()}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={download}>
+              <Download />
+              {m.backup_download()}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload />
+              {m.backup_restore()}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) restore(file)
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
+    </PageLayout>
   )
 }

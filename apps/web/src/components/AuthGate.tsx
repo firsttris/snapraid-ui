@@ -1,12 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { HardDrive, Loader2, RefreshCw } from 'lucide-react'
-import { type ReactNode, useEffect } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect } from 'react'
 import { queryKeys, useSession } from '../hooks/queries'
 import { UNAUTHORIZED_EVENT } from '../lib/api/constants'
 import { connectWebSocket, disconnectWebSocket } from '../lib/api/websocket'
 import * as m from '../paraglide/messages'
-import { LoginPage } from './LoginPage'
 import { Button } from './ui/button'
+
+// Only loaded when someone has to sign in
+const LoginPage = lazy(() =>
+  import('./LoginPage').then((module) => ({ default: module.LoginPage })),
+)
 
 const FullScreen = ({ children }: { children: ReactNode }) => (
   <main className="theme-fixed flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-950 px-4 text-sm text-gray-400">
@@ -15,6 +19,12 @@ const FullScreen = ({ children }: { children: ReactNode }) => (
     </div>
     {children}
   </main>
+)
+
+const Loading = () => (
+  <FullScreen>
+    <Loader2 className="size-5 animate-spin" />
+  </FullScreen>
 )
 
 /**
@@ -47,13 +57,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     return () => disconnectWebSocket()
   }, [authenticated])
 
-  if (isPending) {
-    return (
-      <FullScreen>
-        <Loader2 className="size-5 animate-spin" />
-      </FullScreen>
-    )
-  }
+  if (isPending) return <Loading />
 
   if (isError) {
     return (
@@ -74,12 +78,14 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
 
   if (!authenticated) {
     return (
-      <LoginPage
-        passkeys={session?.passkeys}
-        onLogin={(newSession) =>
-          queryClient.setQueryData(queryKeys.session, newSession)
-        }
-      />
+      <Suspense fallback={<Loading />}>
+        <LoginPage
+          passkeys={session?.passkeys}
+          onLogin={(newSession) =>
+            queryClient.setQueryData(queryKeys.session, newSession)
+          }
+        />
+      </Suspense>
     )
   }
 

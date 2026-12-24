@@ -1,6 +1,6 @@
 # Automation
 
-What SnapRAID UI can do around the jobs, all off by default: pause Docker containers while SnapRAID reads the disks, spin disks down once they have been idle for a while, report to Home Assistant and Prometheus, let [AI agents](#ai-agents-mcp) work with it, and hand the jobs of an array to [snapraid-daemon](#snapraid-daemon-experimental). Set them up under **Automation** in the sidebar.
+What SnapRAID UI can do around the jobs, all off by default: pause Docker containers while SnapRAID reads the disks, spin disks down once they have been idle for a while, report to Home Assistant and Prometheus, let [AI agents](#ai-agents-mcp) work with it, and hand the jobs of an array to [snapraid-daemon](#snapraid-daemon-experimental). Set them up under **Settings → Automation** in the sidebar.
 
 <img src="screenshots/automation.png" alt="Automation settings with Docker containers and disk spindown" width="900">
 

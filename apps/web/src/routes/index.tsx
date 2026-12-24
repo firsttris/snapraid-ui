@@ -6,18 +6,15 @@ import {
 import type { CheckReport, SnapRaidCommand } from '@shared/types'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ArrayHealthPanel,
-  DashboardActions,
-  getArrayHealth,
-  StatusAge,
-} from '../components/ArrayHealthPanel'
+import { ArrayHealthPanel } from '../components/ArrayHealthPanel'
 import { CheckDialog } from '../components/CheckDialog'
 import { CheckViewer } from '../components/CheckViewer'
 import { ConfigBar } from '../components/ConfigBar'
 import { DisksPanel } from '../components/DisksPanel'
 import { errorMessage, useFeedback } from '../components/Feedback'
 import { ForceRetryBox } from '../components/ForceRetryBox'
+import { DashboardActions } from '../components/health/DashboardActions'
+import { StatusAge } from '../components/health/StatusAge'
 import { OutputConsole } from '../components/OutputConsole'
 import { PageLayout } from '../components/PageLayout'
 import { ScrubDialog } from '../components/ScrubDialog'
@@ -42,6 +39,7 @@ import { useAppShell } from '../hooks/useAppShell'
 import { useJob } from '../hooks/useJob'
 import { useSelectedConfig } from '../hooks/useSelectedConfig'
 import { getCheckReport, SnapRaidBusyError } from '../lib/api/snapraid'
+import { getArrayHealth } from '../lib/array-health'
 import * as m from '../paraglide/messages'
 
 export const Route = createFileRoute('/')({

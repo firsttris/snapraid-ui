@@ -1,6 +1,6 @@
 import type { DiskIssue, SnapRaidStatus } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { getArrayHealth } from '../ArrayHealthPanel'
+import { getArrayHealth } from '../../lib/array-health'
 
 const status = (diskIssues: DiskIssue[] = [], hasErrors = false) =>
   ({

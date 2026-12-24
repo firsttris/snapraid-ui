@@ -326,6 +326,8 @@
   "logs_rotated": "Old log files deleted: {count}",
   "logs_rotate_failed": "Failed to rotate logs: {error}",
   "nav_dashboard": "Dashboard",
+  "nav_health": "Health",
+  "nav_settings": "Settings",
   "nav_smart": "SMART",
   "nav_job_running": "{command} running",
   "onboarding_title": "Welcome to SnapRAID UI",

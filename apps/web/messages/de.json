@@ -312,6 +312,8 @@
   "logs_rotated": "Alte Log-Dateien gelöscht: {count}",
   "logs_rotate_failed": "Logs konnten nicht aufgeräumt werden: {error}",
   "nav_dashboard": "Dashboard",
+  "nav_health": "Zustand",
+  "nav_settings": "Einstellungen",
   "nav_smart": "SMART",
   "nav_job_running": "{command} läuft",
   "onboarding_title": "Willkommen bei SnapRAID UI",
