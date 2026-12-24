@@ -67,6 +67,7 @@ interface ArrayHealthPanelProps {
   isSchedulesLoading: boolean
   runningJob: RunningJobInfo | undefined // Job of this config that is running right now
   smartCritical: string[] // Disks SMART rates critical, empty until SMART was read
+  smartWatch: string[] // Disks SMART found something on, not critical yet
   fsDegraded: string[] // Disks on a filesystem running degraded with a missing device
   onExecute: (command: SnapRaidCommand) => void
   onAbort: () => void
@@ -78,6 +79,8 @@ interface ArrayHealthPanelProps {
 
 type Health =
   | 'healthy'
+  | 'watch'
+  | 'scrub_failed'
   | 'attention'
   | 'sync_incomplete'
   | 'disk_changed'
@@ -104,6 +107,20 @@ const HEALTH_STYLES: Record<
     value: '',
     alert: 'default',
     icon: ShieldCheck,
+  },
+  watch: {
+    tile: 'bg-yellow-50 text-yellow-800',
+    ping: 'bg-yellow-500',
+    value: 'text-yellow-800',
+    alert: 'warning',
+    icon: HardDrive,
+  },
+  scrub_failed: {
+    tile: 'bg-orange-50 text-orange-700',
+    ping: 'bg-orange-500',
+    value: 'text-orange-700',
+    alert: 'warning',
+    icon: AlertTriangle,
   },
   attention: {
     tile: 'bg-yellow-50 text-yellow-800',
@@ -201,6 +218,10 @@ const getHealthTitle = (
   switch (health) {
     case 'healthy':
       return m.health_healthy()
+    case 'watch':
+      return m.health_watch()
+    case 'scrub_failed':
+      return m.health_scrub_failed()
     case 'attention':
       return syncOverdue && scrubOverdue
         ? m.health_attention_both()
@@ -230,11 +251,16 @@ const getHealthMessage = (
   health: Health,
   status: SnapRaidStatus | undefined,
   smartCritical: string[],
+  smartWatch: string[],
   fsDegraded: string[],
 ): string => {
   switch (health) {
     case 'healthy':
       return m.health_healthy_msg()
+    case 'watch':
+      return m.health_watch_msg({ disks: smartWatch.join(', ') })
+    case 'scrub_failed':
+      return m.health_scrub_failed_msg()
     case 'attention':
       // The overdue runs below explain themselves
       return ''
@@ -295,6 +321,7 @@ interface HealthInput {
   // A diff after the last sync found nothing to sync (LastRuns.nothingToSync)
   nothingToSync?: string | null
   smartCritical?: string[]
+  smartWatch?: string[]
   fsDegraded?: string[]
 }
 
@@ -313,6 +340,7 @@ export const getArrayHealth = ({
   lastScrub,
   nothingToSync,
   smartCritical = [],
+  smartWatch = [],
   fsDegraded = [],
 }: HealthInput) => {
   const diskIssues = status?.diskIssues ?? []
@@ -352,7 +380,12 @@ export const getArrayHealth = ({
                       scrubOverdue !== undefined ||
                       oldestOverdue !== undefined
                     ? 'attention'
-                    : 'healthy'
+                    : // Files that changed meanwhile are only a warning, an aborted scrub was asked for
+                      lastScrub?.result === 'error'
+                      ? 'scrub_failed'
+                      : smartWatch.length > 0
+                        ? 'watch'
+                        : 'healthy'
   // Sync is the fix for most problems, it only stands out when it is due
   const syncDue =
     health === 'sync_incomplete' ||
@@ -733,6 +766,7 @@ export const ArrayHealthPanel = ({
   onTouch,
   actionsDisabled,
   smartCritical,
+  smartWatch,
   fsDegraded,
 }: ArrayHealthPanelProps) => {
   const {
@@ -751,6 +785,7 @@ export const ArrayHealthPanel = ({
     lastScrub,
     nothingToSync,
     smartCritical,
+    smartWatch,
     fsDegraded,
   })
   const badBlocks = health === 'errors' ? (status?.badBlocks ?? 0) : 0
@@ -790,7 +825,13 @@ export const ArrayHealthPanel = ({
   }
 
   const isLoading = isStatusLoading && !status
-  const message = getHealthMessage(health, status, smartCritical, fsDegraded)
+  const message = getHealthMessage(
+    health,
+    status,
+    smartCritical,
+    smartWatch,
+    fsDegraded,
+  )
   // Problems with something to do get a notice below the job, the tile keeps the headline
   const hasNotice =
     !runningJob &&
@@ -801,6 +842,8 @@ export const ArrayHealthPanel = ({
       health === 'disk_changed' ||
       health === 'failing' ||
       health === 'fs_degraded' ||
+      health === 'scrub_failed' ||
+      health === 'watch' ||
       badBlocks > 0)
   const HealthIcon = HEALTH_STYLES[health].icon
 
@@ -841,7 +884,10 @@ export const ArrayHealthPanel = ({
               </ul>
             )}
             {message && <p>{message}</p>}
-            {health === 'failing' && (
+            {health === 'scrub_failed' && lastScrub && (
+              <LogLink logFile={lastScrub.logFile} />
+            )}
+            {(health === 'failing' || health === 'watch') && (
               <Link
                 to="/smart"
                 className="mt-1 inline-block font-medium underline-offset-4 hover:underline"

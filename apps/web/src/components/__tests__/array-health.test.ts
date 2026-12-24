@@ -42,6 +42,29 @@ describe('getArrayHealth', () => {
     expect(health({ status: status([empty], true) })).toBe('degraded')
   })
 
+  it('something SMART found is worth a look, after what needs doing', () => {
+    expect(health({ smartWatch: ['d3'] })).toBe('watch')
+    expect(health({ smartWatch: ['d3'], smartCritical: ['d4'] })).toBe(
+      'failing',
+    )
+    expect(health({ smartWatch: ['d3'], status: status([], true) })).toBe(
+      'errors',
+    )
+  })
+
+  it('a failed scrub is not all good, one with warnings is', () => {
+    const scrub = (result: 'error' | 'warning') =>
+      health({
+        lastScrub: {
+          timestamp: new Date().toISOString(),
+          result,
+          logFile: 'scrub.log',
+        },
+      })
+    expect(scrub('error')).toBe('scrub_failed')
+    expect(scrub('warning')).toBe('healthy')
+  })
+
   it('a failing disk outranks bad blocks', () => {
     expect(health({ status: status([], true), smartCritical: ['d3'] })).toBe(
       'failing',

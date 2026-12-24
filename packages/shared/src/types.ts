@@ -431,6 +431,35 @@ export interface ListReport {
   rawOutput: string;
 }
 
+// The protected files of the last sync, a folder or a search at a time
+export interface FolderEntry {
+  name: string;
+  path: string;            // Without a trailing slash
+  files: number;           // In it and below
+  bytes: number;
+  disks: string[];
+}
+
+export interface ProtectedFolder {
+  totalFiles: number;      // Of the whole array
+  totalSize: number;
+  folders: FolderEntry[];  // Biggest first
+  files: SnapRaidFileInfo[]; // Directly in the folder, by name, the first of them
+  fileCount: number;       // How many are directly in the folder
+}
+
+export interface ProtectedDiskTotal {
+  disk: string;
+  files: number;
+  bytes: number;
+}
+
+export interface ProtectedSearch {
+  matches: SnapRaidFileInfo[]; // The first of them
+  total: number;
+  disks: ProtectedDiskTotal[]; // Of every match
+}
+
 // Diff report types (from snapraid diff command)
 export interface DiffFileInfo {
   status: 'equal' | 'added' | 'removed' | 'updated' | 'moved' | 'copied' | 'restored';

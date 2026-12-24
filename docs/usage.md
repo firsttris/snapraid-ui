@@ -83,7 +83,9 @@ The *Array health* card can show these states, the most urgent one wins:
 
 | State | Meaning |
 |---|---|
-| *All good* | Parity complete, no bad blocks, sync and scrub recent enough |
+| *All good* | Parity complete, no bad blocks, sync and scrub recent enough, nothing found by SMART |
+| *Keep an eye on a disk* | The array is protected, but SMART found something on a disk that is not critical yet, e.g. reallocated sectors. See [SMART & disk health](smart.md) |
+| *Last scrub failed* | The last scrub ended with an error, the notice links to its log |
 | *Sync overdue*, *Scrub overdue*, *Sync and scrub overdue* | The last sync is more than 7 days old, the last scrub more than 30 days, or some blocks were last verified more than 120 days ago. Old blocks are not flagged while recent scrubs (successful, at most 30 days old) are working through them; the scrub card then says *Catching up: each scrub verifies the oldest blocks first.* |
 | *Disk not available* | A data disk's directory is missing or empty although SnapRAID knows files on it, or a parity file is gone. The disk is most likely not mounted. [Scheduled jobs are skipped](scheduling.md#when-a-schedule-is-skipped) until it is back, so no sync removes its files from parity |
 | *Filesystem degraded* | A disk's filesystem lost one of its devices (btrfs, bcachefs or mdadm across several devices). The data can still be read, but the filesystem has no redundancy of its own left. SnapRAID 15 reports it in every device command; the dashboard learns it from the power state check and the SMART read. See [SMART & disk health](smart.md#degraded-filesystems) |

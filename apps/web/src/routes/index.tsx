@@ -149,13 +149,27 @@ function Dashboard() {
     [selectedConfig, diskPower, toast],
   )
   const { data: notificationSettings } = useNotificationSettings()
-  const smartCritical = useMemo(() => {
+  const { smartCritical, smartWatch } = useMemo(() => {
     const threshold =
       notificationSettings?.smartFailureThreshold ??
       DEFAULT_SMART_FAILURE_THRESHOLD
-    return (smartReport?.disks ?? [])
-      .filter((disk) => assessSmart(disk, threshold).level === 'critical')
-      .map((disk) => disk.name)
+    const disks = (smartReport?.disks ?? []).map((disk) => ({
+      name: disk.name,
+      ...assessSmart(disk, threshold),
+    }))
+    return {
+      smartCritical: disks
+        .filter((disk) => disk.level === 'critical')
+        .map((disk) => disk.name),
+      // A disk smartctl cannot read, e.g. behind a USB adapter, says nothing about its health
+      smartWatch: disks
+        .filter(
+          (disk) =>
+            disk.level === 'warning' &&
+            disk.reasons.some((reason) => reason.kind !== 'unreadable'),
+        )
+        .map((disk) => disk.name),
+    }
   }, [smartReport, notificationSettings])
 
   // SnapRAID 15 names them in every device command, the polled probe keeps it current
@@ -384,6 +398,7 @@ function Dashboard() {
           onTouch={() => runCommand('touch')}
           actionsDisabled={actionsDisabled}
           smartCritical={smartCritical}
+          smartWatch={smartWatch}
           fsDegraded={fsDegraded}
         />
 

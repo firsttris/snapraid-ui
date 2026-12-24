@@ -1,5 +1,9 @@
 import type { SnapRaidFileInfo } from '@shared/types'
-import { useQuery } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
@@ -11,7 +15,7 @@ import {
   ShieldCheck,
   ShieldQuestion,
 } from 'lucide-react'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ConfigBar } from '../components/ConfigBar'
 import { errorMessage } from '../components/Feedback'
 import { PageLayout } from '../components/PageLayout'
@@ -31,8 +35,8 @@ import {
 } from '../components/ui/table'
 import { useJob } from '../hooks/useJob'
 import { useSelectedConfig } from '../hooks/useSelectedConfig'
-import { getFileList } from '../lib/api/snapraid'
-import { folderTrail, folderView, searchFiles } from '../lib/protected-files'
+import { getProtectedFolder, searchProtectedFiles } from '../lib/api/snapraid'
+import { folderTrail } from '../lib/protected-files'
 import { cn, formatBytes } from '../lib/utils'
 import * as m from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
@@ -41,20 +45,34 @@ export const Route = createFileRoute('/files')({
   component: FilesPage,
 })
 
-// Search results and files of a folder shown at most
-const MAX_ROWS = 200
+// Typing waits this long before the server searches
+const SEARCH_DELAY_MS = 200
+
+const useProtectedFolder = (config: string, folder: string) =>
+  useQuery({
+    queryKey: ['protected-files', config, 'folder', folder],
+    // list reads only the content file, no disk spins up
+    queryFn: () => getProtectedFolder(config, folder),
+    enabled: !!config,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+
+const useDebounced = (value: string) => {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [value])
+  return debounced
+}
 
 function FilesPage() {
   const { selectedConfig } = useSelectedConfig()
   const job = useJob()
-  // list reads only the content file, no disk spins up
-  const list = useQuery({
-    queryKey: ['protected-files', selectedConfig],
-    queryFn: () => getFileList(selectedConfig),
-    enabled: !!selectedConfig,
-    refetchOnWindowFocus: false,
-    retry: false,
-  })
+  const queryClient = useQueryClient()
+  const list = useProtectedFolder(selectedConfig, '')
 
   return (
     <PageLayout
@@ -64,7 +82,11 @@ function FilesPage() {
         selectedConfig && (
           <Button
             variant="outline"
-            onClick={() => list.refetch()}
+            onClick={() =>
+              queryClient.invalidateQueries({
+                queryKey: ['protected-files', selectedConfig],
+              })
+            }
             disabled={list.isFetching || job.isRunning}
           >
             <RefreshCw
@@ -86,11 +108,7 @@ function FilesPage() {
             </AlertDescription>
           </Alert>
         ) : (
-          <FilesContent
-            key={selectedConfig}
-            files={list.data?.files ?? []}
-            totalSize={list.data?.totalSize ?? 0}
-          />
+          <FilesContent key={selectedConfig} config={selectedConfig} />
         )}
       </ConfigBar>
     </PageLayout>
@@ -138,24 +156,23 @@ const FileTable = ({
   </div>
 )
 
-function FilesContent({
-  files,
-  totalSize,
-}: {
-  files: SnapRaidFileInfo[]
-  totalSize: number
-}) {
+function FilesContent({ config }: { config: string }) {
   const [search, setSearch] = useState('')
-  const deferredSearch = useDeferredValue(search)
+  const needle = useDebounced(search).trim()
   const [folder, setFolder] = useState('')
-  const found = useMemo(
-    () => searchFiles(files, deferredSearch, MAX_ROWS),
-    [files, deferredSearch],
-  )
-  const view = useMemo(() => folderView(files, folder), [files, folder])
+  const { data: view } = useProtectedFolder(config, folder)
+  const { data: found, error: searchError } = useQuery({
+    queryKey: ['protected-files', config, 'search', needle],
+    queryFn: () => searchProtectedFiles(config, needle),
+    enabled: !!needle,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
   const number = (value: number) => value.toLocaleString(getLocale())
 
-  if (files.length === 0) {
+  if (!view) return null
+  if (view.totalFiles === 0) {
     return (
       <Card className="items-center px-8 py-10 text-center shadow-none">
         <ShieldQuestion className="size-8 text-muted-foreground" />
@@ -188,7 +205,14 @@ function FilesContent({
             />
           </div>
         </div>
-        {deferredSearch.trim() &&
+        {needle && searchError && (
+          <p className="border-t px-5 py-3 text-sm text-destructive">
+            {m.files_error({ error: errorMessage(searchError) })}
+          </p>
+        )}
+        {needle &&
+          !searchError &&
+          found &&
           (found.total === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-yellow-50/60 px-5 py-3 text-sm text-yellow-900">
               <span>{m.files_not_found()}</span>
@@ -260,8 +284,8 @@ function FilesContent({
           ))}
           <span className="ml-auto text-muted-foreground">
             {m.files_summary({
-              files: number(files.length),
-              size: formatBytes(totalSize),
+              files: number(view.totalFiles),
+              size: formatBytes(view.totalSize),
             })}
           </span>
         </nav>
@@ -301,13 +325,13 @@ function FilesContent({
           <div className="border-t">
             <p className="flex items-center gap-2 px-5 pt-3 text-xs font-medium text-muted-foreground">
               <FileText className="size-3.5" />
-              {m.changes_folder_total({ count: number(view.files.length) })}
+              {m.changes_folder_total({ count: number(view.fileCount) })}
             </p>
-            <FileTable files={view.files.slice(0, MAX_ROWS)} showPath={false} />
-            {view.files.length > MAX_ROWS && (
+            <FileTable files={view.files} showPath={false} />
+            {view.fileCount > view.files.length && (
               <p className="px-5 py-3 text-sm text-muted-foreground">
                 {m.recovery_more({
-                  count: String(view.files.length - MAX_ROWS),
+                  count: String(view.fileCount - view.files.length),
                 })}
               </p>
             )}

@@ -115,6 +115,7 @@ Module map. `main.ts`, `bin.ts` and `bin-cli.ts` sit in `src/`, every other modu
 | `snapraid/log-manager.ts` | Log file naming, listing, outcome detection, last run per config, rotation, deletion |
 | `snapraid/usage-history.ts` | Daily array usage history |
 | `snapraid/recovery.ts`, `snapraid/restore-ownership.ts` | Restoring files from parity, one `fix` per disk; after every `fix`, files it recreated (from its log) and the folders made for them take the owner and permissions of their folder |
+| `snapraid/protected-files.ts` | The protected files by folder and search, from one `list` kept in memory while someone looks at it |
 | `snapraid/duplicates.ts` | Deleting duplicates safely: a copy goes only while it and the copy that stays are as at the last sync (not in the diff, the size `dup` reported); marks copies no longer on their disk |
 | `system/docker.ts`, `system/container-pause.ts` | Docker Engine API over the unix socket; pausing containers for the duration of jobs, resuming leftovers after a restart |
 | `system/demo.ts` | The demo sandbox (`SNAPRAID_DEMO=1`): fake `smart`, `probe` and device output, demo disk sizes in `status` and the disk usage, a Docker API with demo containers |
@@ -343,6 +344,7 @@ Most endpoints that work on a SnapRAID config take its path: as the `path` query
 | GET | `/api/snapraid/last-runs` | Last sync and scrub of a config, from the logs | Query `path`. Returns `{sync: LastRun \| null, scrub: LastRun \| null}` |
 | GET | `/api/snapraid/diff` | Run `snapraid diff` (sync preview, Changes page) | Query `path`. Returns `DiffReport` with file list and counts; new and changed files carry their `size` (up to 50,000 of them) |
 | GET | `/api/snapraid/list` | Run `snapraid list` | Query `path`. Returns `ListReport` |
+| GET | `/api/snapraid/protected-files` | A folder of the protected files, or a search in them | Query `path` and `folder` (empty: the top) or `search`. Returns `ProtectedFolder` or `ProtectedSearch`, 200 files at most. The list stays in memory for 10 minutes and is read again after a sync |
 | GET | `/api/snapraid/dup` | Duplicate files from the content file's hashes | Query `path`. Returns `DupReport`; a copy or original no longer on its disk is marked `gone` / `originalGone` |
 | POST | `/api/snapraid/duplicates/delete` | Delete duplicates, each only while it and the copy that stays are unchanged since the last sync | Body `{configPath, files: [{disk, path, keepDisk, keepPath, size}]}`, at most 5000. Runs `diff` first; returns `{deleted, skipped: [{disk, path, reason}]}` with `reason` `changed_since_sync`, `missing`, `size_differs`, `kept_copy_deleted`, `outside_disk`, `unknown_disk` or `failed`. `409` if a job is running |
 | GET | `/api/snapraid/devices` | Run `snapraid devices` | Query `path`. Returns `DevicesReport` |
