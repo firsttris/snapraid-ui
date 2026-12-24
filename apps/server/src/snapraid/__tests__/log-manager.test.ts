@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { assertRejects } from "../../__tests__/assert-error.ts";
 import { join } from "node:path";
 import { createLogManager, parseRunResult } from "../log-manager.ts";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -103,6 +104,20 @@ test("findLastRun - a finished touch counts as ok", async () => {
 
     const last = await logs.findLastRun("touch", "/app/snapraid/snapraid.conf");
     expect([last?.result, last?.logFile, last?.timestamp, last?.forceOption]).toEqual(["ok", "touch-20261013-173720.log", "2026-10-13T17:37:20.000Z", undefined]);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});
+
+test("log manager - a name that is no log of the directory is refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "snapraid-test-"));
+  try {
+    await writeFile(join(dir, "secret.txt"), "secret");
+    const manager = createLogManager(join(dir, "logs"));
+    await manager.ensureLogDirectory();
+    await assertRejects(() => manager.readLog("../secret.txt"));
+    await assertRejects(() => manager.deleteLog("../secret.txt"));
+    expect(await readFile(join(dir, "secret.txt"), "utf8")).toEqual("secret");
   } finally {
     await rm(dir, { recursive: true });
   }

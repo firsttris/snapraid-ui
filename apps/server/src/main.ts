@@ -34,6 +34,7 @@ import { withRememberedDiffs } from "./snapraid/diff-check.ts";
 import { createAuth, disabledAuthRoutes, loadSessionSecret, readAuthEnv } from "./auth/auth.ts";
 import { loadCredentials } from "./auth/credentials.ts";
 import { APP_VERSION } from "./system/version.ts";
+import { isOwnOrigin, requestGuard } from "./http/request-guard.ts";
 import { type FetchHandler, isBackendPath, loadFrontend } from "./http/frontend.ts";
 
 // The env of each request is the Bun server that received it (Bun.serve passes it to fetch)
@@ -51,6 +52,9 @@ app.use("*", cors({
   },
   credentials: true,
 }));
+
+// Other websites may not act on the backend, whether the login is on or not
+app.use("/api/*", requestGuard);
 
 // Login, enabled by SNAPRAID_UI_USERNAME and SNAPRAID_UI_PASSWORD
 const authEnv = readAuthEnv();
@@ -73,6 +77,8 @@ if (authEnv) {
 
 // WebSocket endpoint (must be handled before Hono routes)
 app.get("/ws", (c) => {
+  // CORS does not cover WebSockets, any page could read the output of the jobs
+  if (!isOwnOrigin(c)) return c.json({ error: "Cross-origin request refused" }, 403);
   return handleWebSocketUpgrade(c.req.raw, c.env);
 });
 

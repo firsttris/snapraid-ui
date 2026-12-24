@@ -1,9 +1,17 @@
 import { Hono } from "hono";
 import { join } from "node:path";
 import { BASE_PATH, resolveFromBase } from "../config/config.ts";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { loadAppConfig } from "../config/config-parser.ts";
+import { readdir, readFile } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 
 const filesystem = new Hono();
+
+// The text editor opens the SnapRAID configs added to the UI, no other file of the server
+const isKnownConfig = async (path: string): Promise<boolean> =>
+  (await loadAppConfig()).snapraidConfigs.some((config) => resolveFromBase(config.path) === path);
+
+const NOT_A_CONFIG = { error: "Not a SnapRAID config of this UI" };
 
 // GET /api/filesystem/browse - Browse directories for .conf files
 filesystem.get("/browse", async (c) => {
@@ -33,7 +41,7 @@ filesystem.get("/browse", async (c) => {
   }
 });
 
-// GET /api/filesystem/read - Read file content
+// GET /api/filesystem/read - Read a SnapRAID config
 filesystem.get("/read", async (c) => {
   const relativePath = c.req.query("path");
 
@@ -42,6 +50,7 @@ filesystem.get("/read", async (c) => {
   }
 
   const filePath = resolveFromBase(relativePath);
+  if (!(await isKnownConfig(filePath))) return c.json(NOT_A_CONFIG, 403);
 
   try {
     const content = await readFile(filePath, "utf8");
@@ -51,7 +60,7 @@ filesystem.get("/read", async (c) => {
   }
 });
 
-// POST /api/filesystem/write - Write file content
+// POST /api/filesystem/write - Write a SnapRAID config
 filesystem.post("/write", async (c) => {
   const { path, content } = await c.req.json<{ path?: string; content?: string }>();
 
@@ -60,9 +69,10 @@ filesystem.post("/write", async (c) => {
   }
 
   const filePath = resolveFromBase(path);
+  if (!(await isKnownConfig(filePath))) return c.json(NOT_A_CONFIG, 403);
 
   try {
-    await writeFile(filePath, content);
+    await writeConfigFile(filePath, content);
     return c.json({ success: true });
   } catch (error) {
     return c.json({ error: String(error) }, 500);

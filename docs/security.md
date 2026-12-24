@@ -7,7 +7,7 @@ SnapRAID UI controls your array and runs with wide access to the host, so anyone
 Treat access to SnapRAID UI like root access to your server:
 
 - It runs SnapRAID commands that write to your disks, including `fix` to recover files or a whole disk, and sets the owner and permissions of the files it recovered.
-- Its API reads and writes files by path inside the container, which runs as root, or on the host with the [installer](installation.md#without-docker), whose service runs as root too. The config editor and file browser rely on this.
+- It can edit every `snapraid.conf` added under *Manage arrays* and lists directories by path, inside the container, which runs as root, or on the host with the [installer](installation.md#without-docker), whose service runs as root too. Any file can be added there, so this is no protection against someone who can use the UI.
 - In the recommended setup the container is privileged, which gives processes in it broad access to the host's devices. Without Docker there is no container around it at all.
 
 So: **never expose SnapRAID UI directly to the internet.** Keep it on your home network, or reach it through a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS and authentication.
@@ -101,6 +101,10 @@ Without the built-in login, the sidebar shows no user and no *Log out* button.
 ## Cross-origin requests
 
 The browser sends the session cookie only with requests from SnapRAID UI itself (`SameSite=Strict`), and the backend allows cross-origin requests with credentials only from pages on the same host name (such as the development frontend on another port). Together, this keeps other websites you visit from acting with your session.
+
+The backend also refuses requests that change something when they come from another website, whether the login is on or not: a request needs a JSON body, which browsers send to another origin only with the backend's permission, or an `Origin` with the host name of SnapRAID UI. Scripts and `curl` send no `Origin` and are not affected. The WebSocket checks the `Origin` as well, so a reverse proxy has to pass on the host name (`Host` or `X-Forwarded-Host`), as in the [examples](installation.md#reverse-proxy-and-https).
+
+This does not replace the login: anyone in your network can still open the UI when it is off.
 
 ## What is stored
 

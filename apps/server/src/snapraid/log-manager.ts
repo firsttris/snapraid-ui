@@ -32,6 +32,8 @@ const parseLogTimestamp = (dateStr: string, timeStr: string): string => {
 
 export { parseRunResult };
 
+const LOG_NAME = /^([\w-]+)-(\d{8})-(\d{6})\.log$/;
+
 export const createLogManager = (logDirectory: string): LogManager => {
   // Outcome and config of each log, read once per file version; the list is reloaded often
   const summaryCache = new Map<string, { key: string; result: RunResult; configPath?: string }>();
@@ -94,7 +96,7 @@ export const createLogManager = (logDirectory: string): LogManager => {
       const logs = await Promise.all(
         entries.map(async ({ name: filename, path }): Promise<LogFile | null> => {
           const stat = await statFile(path);
-          const match = filename.match(/^([\w-]+)-(\d{8})-(\d{6})\.log$/);
+          const match = filename.match(LOG_NAME);
           
           if (!match) return null;
           
@@ -163,11 +165,17 @@ export const createLogManager = (logDirectory: string): LogManager => {
     return null;
   };
 
+  // Names come from the URL: only a log of this directory, no path out of it
+  const logPathOf = (filename: string): string => {
+    if (!LOG_NAME.test(filename)) throw new Error(`Log file not found: ${filename}`);
+    return join(logDirectory, filename);
+  };
+
   /**
    * Read log file content
    */
   const readLog = async (filename: string): Promise<string> => {
-    const logPath = join(logDirectory, filename);
+    const logPath = logPathOf(filename);
     try {
       return await readFile(logPath, "utf8");
     } catch (error) {
@@ -210,7 +218,7 @@ export const createLogManager = (logDirectory: string): LogManager => {
    * Delete a specific log file
    */
   const deleteLog = async (filename: string): Promise<void> => {
-    const logPath = join(logDirectory, filename);
+    const logPath = logPathOf(filename);
     try {
       await remove(logPath);
     } catch (error) {

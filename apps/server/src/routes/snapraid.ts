@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { createSnapRaidRunner } from "../snapraid/snapraid-runner.ts";
 import type { LogManager } from "../snapraid/log-manager.ts";
-import type { RestoreFile, SnapRaidCommand } from "@shared/types.ts";
+import { type RestoreFile, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
 import { snapraidCommand, resolveFromBase } from "../config/config.ts";
 import {diskManagementRoutes} from "./disk-management.ts";
 import { DiskRemovalError, ensureEmptyDir, finalizeDataDiskRemoval, prepareDataDiskRemoval } from "../disks/disk-removal.ts";
@@ -21,7 +21,8 @@ import { MAX_RESTORE_FILES, restoreFiles } from "../snapraid/recovery.ts";
 import { findDiskIssues } from "../disks/disk-check.ts";
 import { msg } from "@shared/i18n.ts";
 import { EngineBusyError, getEngine, type JobOutcome } from "../engine/engine.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 import { remove } from "../system/fs.ts";
 import { runCommand } from "../system/command.ts";
 import { nothingToSyncSince } from "../snapraid/diff-check.ts";
@@ -314,6 +315,12 @@ snapraid.post("/execute", async (c) => {
   if (!command || !relativePath) {
     return c.json({ error: "Missing command or configPath" }, 400);
   }
+  if (!SNAPRAID_COMMANDS.includes(command)) {
+    return c.json({ error: `Unknown command: ${command}` }, 400);
+  }
+  if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
+    return c.json({ error: "args must be a list of strings" }, 400);
+  }
 
   if (getEngine().currentJob()) {
     return c.json({ error: msg("server_error_job_running") }, 409);
@@ -341,13 +348,13 @@ snapraid.post("/remove-data-disk", async (c) => {
   try {
     const { config, emptyDir } = prepareDataDiskRemoval(await readFile(configPath, "utf8"), diskName);
     await ensureEmptyDir(emptyDir);
-    await writeFile(configPath, config);
+    await writeConfigFile(configPath, config);
 
     // A failed or aborted sync leaves the disk pending, the wizard can retry it
     startJob("sync", configPath, ["-E"], async ({ output }) => {
       if (output.exitCode !== 0 || output.aborted) return;
       const current = await readFile(configPath, "utf8");
-      await writeFile(configPath, finalizeDataDiskRemoval(current, diskName));
+      await writeConfigFile(configPath, finalizeDataDiskRemoval(current, diskName));
       await remove(emptyDir).catch(() => {});
     });
 

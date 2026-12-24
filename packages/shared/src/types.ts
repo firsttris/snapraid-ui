@@ -129,7 +129,9 @@ export interface CommandOutput {
   aborted?: boolean; // Stopped on user request
 }
 
-export type SnapRaidCommand = 'status' | 'sync' | 'scrub' | 'diff' | 'fix' | 'check' | 'pool' | 'smart' | 'probe' | 'devices' | 'list' | 'touch' | 'dup';
+export const SNAPRAID_COMMANDS = ['status', 'sync', 'scrub', 'diff', 'fix', 'check', 'pool', 'smart', 'probe', 'devices', 'list', 'touch', 'dup'] as const;
+
+export type SnapRaidCommand = (typeof SNAPRAID_COMMANDS)[number];
 
 export interface LogFile {
   filename: string;

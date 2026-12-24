@@ -8,7 +8,8 @@ import {
 } from "../config/config-parser.ts";
 import { resolveFromBase } from "../config/config.ts";
 import { msg } from "@shared/i18n.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 
 const diskManagement = new Hono();
 
@@ -79,7 +80,7 @@ diskManagement.post("/add-data-disk", async (c) => {
     ];
 
     // Write back to file
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
@@ -139,7 +140,7 @@ diskManagement.post("/add-parity-disk", async (c) => {
     ];
 
     // Write back to file
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
@@ -186,7 +187,7 @@ diskManagement.post("/remove-disk", async (c) => {
       : lines;
 
     // Write back to file
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
