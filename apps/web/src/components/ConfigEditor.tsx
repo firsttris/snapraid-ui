@@ -1,10 +1,11 @@
 import { useBlocker } from '@tanstack/react-router'
-import { CircleCheck, Info, Loader2, Save } from 'lucide-react'
+import { CircleCheck, History, Info, Loader2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFileContent, useWriteFile } from '../hooks/queries'
 import { validateConfig } from '../lib/api/snapraid'
 import * as m from '../paraglide/messages'
 import { ConfigTextEditor } from './ConfigTextEditor'
+import { ConfigVersionsDialog } from './ConfigVersionsDialog'
 import { DiskManager } from './DiskManager'
 import { ErrorAlert } from './ErrorAlert'
 import { useFeedback } from './Feedback'
@@ -21,7 +22,8 @@ interface ConfigEditorProps {
  * The array's snapraid.conf: disks and settings in the visual editor, or the file as text
  */
 export const ConfigEditor = ({ configPath }: ConfigEditorProps) => {
-  const { confirm } = useFeedback()
+  const { confirm, toast } = useFeedback()
+  const [showVersions, setShowVersions] = useState(false)
   const [content, setContent] = useState<string>('')
   const [originalContent, setOriginalContent] = useState<string>('')
   const [validating, setValidating] = useState(false)
@@ -109,6 +111,26 @@ export const ConfigEditor = ({ configPath }: ConfigEditorProps) => {
     )
   }
 
+  const handleRestore = (earlier: string) => {
+    setError('')
+    writeFileMutation.mutate(
+      { path: configPath, content: earlier },
+      {
+        onSuccess: () => {
+          setContent(earlier)
+          setOriginalContent(earlier)
+          setShowVersions(false)
+          toast.success(m.config_versions_restored())
+          handleValidate()
+        },
+        onError: (err) => {
+          setShowVersions(false)
+          setError(String(err))
+        },
+      },
+    )
+  }
+
   // Ctrl+S / Cmd+S saves the text
   useEffect(() => {
     if (viewMode !== 'text') return
@@ -126,17 +148,41 @@ export const ConfigEditor = ({ configPath }: ConfigEditorProps) => {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ViewModeToggle viewMode={viewMode} onViewModeChange={changeViewMode} />
-        <Button
-          variant="outline"
-          onClick={handleValidate}
-          disabled={validating || loading}
-        >
-          {validating ? <Loader2 className="animate-spin" /> : <CircleCheck />}
-          {validating
-            ? m.config_editor_validating()
-            : m.config_editor_validate()}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setShowVersions(true)}
+            disabled={loading || hasChanges}
+          >
+            <History />
+            {m.config_versions_title()}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleValidate}
+            disabled={validating || loading}
+          >
+            {validating ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <CircleCheck />
+            )}
+            {validating
+              ? m.config_editor_validating()
+              : m.config_editor_validate()}
+          </Button>
+        </div>
       </div>
+
+      {showVersions && (
+        <ConfigVersionsDialog
+          configPath={configPath}
+          current={originalContent}
+          isRestoring={writeFileMutation.isPending}
+          onRestore={handleRestore}
+          onClose={() => setShowVersions(false)}
+        />
+      )}
 
       {error && <ErrorAlert error={error} />}
 

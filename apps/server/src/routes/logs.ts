@@ -1,18 +1,16 @@
 import { Hono } from "hono";
 import type { LogManager } from "../snapraid/log-manager.ts";
-import type { AppConfig } from "@shared/types.ts";
+import { loadAppConfig, saveAppConfig } from "../config/config-parser.ts";
 
 const logs = new Hono();
 
 // Will be injected from main
 const state = {
   logManager: null as LogManager | null,
-  appConfig: null as AppConfig | null,
 };
 
-export const setLogManager = (manager: LogManager, config: AppConfig): void => {
+export const setLogManager = (manager: LogManager): void => {
   state.logManager = manager;
-  state.appConfig = config;
 }
 
 // GET /api/logs - List all log files
@@ -63,19 +61,32 @@ logs.delete("/:filename", async (c) => {
 
 // POST /api/logs/rotate - Manually trigger log rotation
 logs.post("/rotate", async (c) => {
-  if (!state.logManager || !state.appConfig) {
+  if (!state.logManager) {
     return c.json({ error: "Log manager not initialized" }, 500);
   }
 
   try {
-    const deleted = await state.logManager.rotateLogs(
-      state.appConfig.logs.maxFiles,
-      state.appConfig.logs.maxAge
-    );
+    const { logs } = await loadAppConfig();
+    const deleted = await state.logManager.rotateLogs(logs.maxFiles, logs.maxAge);
     return c.json({ success: true, deleted });
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }
+});
+
+const isLimit = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100_000;
+
+// PUT /api/logs/retention - How many logs to keep and for how many days, 0 for no limit; applies from
+// the next job on
+logs.put("/retention", async (c) => {
+  const { maxFiles, maxAge } = await c.req.json<{ maxFiles?: unknown; maxAge?: unknown }>();
+  if (!isLimit(maxFiles) || !isLimit(maxAge)) {
+    return c.json({ error: "maxFiles and maxAge must be whole numbers from 0" }, 400);
+  }
+  const config = await loadAppConfig();
+  await saveAppConfig({ ...config, logs: { ...config.logs, maxFiles, maxAge } });
+  return c.json({ success: true });
 });
 
 export { logs as logsRoutes };

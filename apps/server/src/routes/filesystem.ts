@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { join } from "node:path";
 import { BASE_PATH, resolveFromBase } from "../config/config.ts";
 import { loadAppConfig } from "../config/config-parser.ts";
+import { listVersions } from "../config/config-versions.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { writeConfigFile } from "../config/config-file.ts";
 
@@ -74,6 +75,20 @@ filesystem.post("/write", async (c) => {
   try {
     await writeConfigFile(filePath, content);
     return c.json({ success: true });
+  } catch (error) {
+    return c.json({ error: String(error) }, 500);
+  }
+});
+
+// GET /api/filesystem/versions - Earlier versions of a SnapRAID config, newest first
+filesystem.get("/versions", async (c) => {
+  const relativePath = c.req.query("path");
+  if (!relativePath) return c.json({ error: "Missing path parameter" }, 400);
+  const filePath = resolveFromBase(relativePath);
+  if (!(await isKnownConfig(filePath))) return c.json(NOT_A_CONFIG, 403);
+
+  try {
+    return c.json(await listVersions(filePath));
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }

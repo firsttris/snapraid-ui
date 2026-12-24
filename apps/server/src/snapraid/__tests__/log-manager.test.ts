@@ -122,3 +122,23 @@ test("log manager - a name that is no log of the directory is refused", async ()
     await rm(dir, { recursive: true });
   }
 });
+
+test("log rotation - the last sync and scrub of each array stay, however old", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "snapraid-test-"));
+  try {
+    const log = (name: string, config: string) => writeFile(join(dir, name), syncLog(config, "ok"));
+    await log("scrub-20200101-010000.log", "/cfg/a.conf");
+    await log("scrub-20200201-010000.log", "/cfg/a.conf"); // The last one of a
+    await log("scrub-20200101-020000.log", "/cfg/b.conf"); // The last one of b
+    await log("touch-20200301-010000.log", "/cfg/a.conf");
+    const logs = createLogManager(dir);
+
+    expect(await logs.rotateLogs(1, 30)).toEqual(2);
+    expect((await logs.listLogs()).map((l) => l.filename)).toEqual([
+      "scrub-20200201-010000.log",
+      "scrub-20200101-020000.log",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});

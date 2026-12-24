@@ -125,17 +125,27 @@ const main = async (): Promise<void> => {
   setBroadcast(broadcast);
 
   // Inject log manager into routes
-  setLogManager(logManager, config);
+  setLogManager(logManager);
 
   // The SnapRAID CLI runs the jobs and reads the array, or snapraid-daemon for the config it serves
   const cli = createCliEngine(logManager);
   setSnapraidLogManager(logManager);
+  const rotateLogs = async () => {
+    const { logs } = await loadAppConfig();
+    await logManager.rotateLogs(logs.maxFiles, logs.maxAge);
+  };
+  const withLogRotation = (next: SnapRaidEngine): SnapRaidEngine =>
+    wrapJobs(next, async (request, run) => {
+      const outcome = await run(request);
+      await rotateLogs().catch((error) => console.error("Failed to delete old logs:", error));
+      return outcome;
+    });
   const applyEngine = (next: SnapRaidEngine) => {
     // Progress comes from the job's log or the daemon's task, not its output, so it is sent on its own
     next.onProgress((job, progress) =>
       broadcast({ type: "progress", command: job.command, processId: job.processId, progress })
     );
-    setEngine(withRememberedDiffs(withRestoredOwnership(next)));
+    setEngine(withLogRotation(withRememberedDiffs(withRestoredOwnership(next))));
   };
   const engineSettings = await loadEngineSettings();
   applyEngine(buildEngine(engineSettings, cli));
@@ -221,10 +231,7 @@ const main = async (): Promise<void> => {
   spindown.start();
 
   // Perform initial log rotation
-  await logManager.rotateLogs(
-    config.logs.maxFiles,
-    config.logs.maxAge
-  );
+  await rotateLogs();
 
   // docker stop, systemctl stop or Ctrl+C: SnapRAID stops at the next block and saves its state, like
   // the abort button. A task of snapraid-daemon goes on, it does not belong to this process.

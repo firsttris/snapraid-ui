@@ -53,6 +53,7 @@ All state lives in one directory, `/app/snapraid` in the container. Mount it as 
 | `replacements.json` | Progress of a running disk replacement, see [Managing disks](disks.md). |
 | `.session-secret` | Random key that signs login sessions, created on first start with the login enabled (file mode `600`). |
 | `auth.json` | The password changed in the UI (as a hash) and the passkeys, once there are any (file mode `600`). See [Security](security.md#changing-the-password). |
+| `config-versions/` | The last 20 versions of each `snapraid.conf` changed in the UI, see [SnapRAID config files](#snapraid-config-files). |
 | `logs/` | One log file per SnapRAID run, see [Log retention](#log-retention). |
 
 Files that don't exist yet are created when they are first needed. The container runs as root, so the files on the host belong to root.
@@ -94,16 +95,16 @@ Content files you put in the data directory (e.g. `content /app/snapraid/snaprai
 | `logs.maxFiles` | How many log files to keep. `0` means no limit. |
 | `logs.maxAge` | How many days to keep log files. `0` means no limit. |
 
-You normally change the configuration list in the interface. If you edit `config.json` by hand, restart the container afterwards for the `logs` settings to take effect; the list of configurations is read fresh on every request.
+You normally change the configuration list in the interface. If you edit `config.json` by hand, no restart is needed: it is read fresh each time.
 
 ## Log retention
 
 Every SnapRAID run writes a log file named `<command>-YYYYMMDD-HHMMSS.log` (time in UTC) to `logs/`. Old logs are deleted:
 
-- when the backend starts, and
+- after every job and when the backend starts, and
 - when you click *Clean Old* on the *Logs* page.
 
-A log is deleted when it is older than `maxAge` days, or when it is not among the newest `maxFiles` logs. The defaults keep up to 100 logs and nothing older than 30 days. The current retention is shown at the top of the *Logs* page. There is no setting for this in the interface; change `logs.maxFiles` and `logs.maxAge` in `config.json` and restart the container.
+A log is deleted when it is older than `maxAge` days, or when it is not among the newest `maxFiles` logs. The defaults keep up to 100 logs and nothing older than 30 days. The current retention is shown at the top of the *Logs* page. Change it with *Retention* on that page; an empty field means no limit. The last sync, scrub and check of each array are always kept, because the dashboard reads them.
 
 More about reading logs in [Logs](logs.md).
 
@@ -125,4 +126,4 @@ Editing a config file:
 - In the interface, open **Configuration** in the sidebar and use the visual editor or the text view. Changes in the visual editor are written to the file immediately. See [Managing disks](disks.md).
 - You can also edit the file on the host with any text editor. The UI reads the file each time it needs it, so changes show up after a page reload.
 
-SnapRAID UI doesn't keep previous versions of your config files. Make a copy or a *Download backup* before larger changes.
+Each time SnapRAID UI changes a config file, it keeps the previous one, up to 20 per file. **Earlier versions** on the *Configuration* page lists them with the lines that going back would bring back or remove; *Restore* writes one back. Changes made outside SnapRAID UI are only kept once the UI changes the file next. A *Download backup* doesn't contain the earlier versions.

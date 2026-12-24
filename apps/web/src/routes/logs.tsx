@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { RefreshCw, Trash2 } from 'lucide-react'
+import { RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { errorMessage, useFeedback } from '../components/Feedback'
 import { LogList } from '../components/LogList'
+import { LogRetentionDialog } from '../components/LogRetentionDialog'
 import { LogViewer } from '../components/LogViewer'
 import { PageLayout } from '../components/PageLayout'
 import { Button } from '../components/ui/button'
@@ -26,6 +28,7 @@ function LogsPage() {
   const { data: logs, refetch, isFetching } = useLogs()
   const { data: config } = useConfig()
   const rotateLogs = useRotateLogs()
+  const [editRetention, setEditRetention] = useState(false)
 
   // The selection lives in the URL, so a log can be linked and survives a reload
   const selectLog = (filename: string | null) =>
@@ -74,7 +77,15 @@ function LogsPage() {
       title={m.logs()}
       description={description || undefined}
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setEditRetention(true)}
+            disabled={!config}
+          >
+            <Settings2 />
+            {m.logs_retention_edit()}
+          </Button>
           <Button
             variant="outline"
             onClick={handleRotate}
@@ -100,6 +111,13 @@ function LogsPage() {
         </div>
       }
     >
+      {editRetention && config && (
+        <LogRetentionDialog
+          retention={config.logs}
+          onClose={() => setEditRetention(false)}
+        />
+      )}
+
       {/* List and log sit side by side once the page is wide enough, below that they take turns */}
       <div className="@container">
         <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">

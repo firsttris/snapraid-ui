@@ -413,6 +413,13 @@ export interface DevicesReport {
   rawOutput: string;
 }
 
+// An earlier snapraid.conf, kept when SnapRAID UI changed it
+export interface ConfigVersion {
+  id: string;
+  replacedAt: string;      // ISO string, until then the file looked like this
+  content: string;
+}
+
 // File list types (from snapraid list command)
 export interface SnapRaidFileInfo {
   size: number;            // File size in bytes
