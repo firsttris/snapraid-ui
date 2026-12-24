@@ -1195,7 +1195,7 @@
   "schedules_week_title": "Nächste 7 Tage",
   "schedules_week_times": "{count}×",
   "schedules_week_many": "{count}+×",
-  "schedules_week_hint": "Startet ein Zeitplan, während schon ein Job läuft, wird er übersprungen.",
+  "schedules_week_hint": "Zeitpläne zur gleichen Zeit laufen nacheinander.",
   "schedules_guard_short": "Sync-Schutz: {limits}",
   "schedules_guard_deleted": "max. {count} gelöscht",
   "schedules_guard_updated": "max. {count} geändert",

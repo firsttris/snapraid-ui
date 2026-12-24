@@ -149,3 +149,77 @@ test("scheduler - run now runs the routine once, not while a job runs", async ()
     await rm(dir, { recursive: true });
   }
 });
+
+/** A schedules.json with these schedules and a fake engine */
+const withSchedules = async (
+  schedules: Schedule[],
+  run: (path: string, engine: ReturnType<typeof createFakeEngine>) => Promise<void>,
+) => {
+  const dir = await mkdtemp(join(tmpdir(), "snapraid-test-"));
+  try {
+    const path = join(dir, "schedules.json");
+    await writeFile(path, JSON.stringify({ schedules }));
+    await run(path, createFakeEngine());
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+};
+
+const read = async (path: string) => (JSON.parse(await readFile(path, "utf8")) as ScheduleConfig).schedules;
+
+test("scheduler - a schedule due while a job runs waits for it", async () => {
+  await withSchedules([schedule()], async (path, engine) => {
+    let scheduled = Promise.resolve();
+    await engine.runJob({
+      command: "check",
+      configPath: "/fake/snapraid.conf",
+      afterRun: async () => {
+        scheduled = executeScheduledCommand(path, engine, undefined, "nightly", { pollMs: 1 });
+        await Bun.sleep(20);
+        expect(engine.jobs).toEqual(["check"]);
+      },
+    });
+    await scheduled;
+    expect(engine.jobs).toEqual(["check", "touch", "sync", "scrub -p 8"]);
+    expect((await read(path))[0].lastOutcome?.result).toEqual("ok");
+  });
+});
+
+test("scheduler - a job that takes too long skips the waiting schedule", async () => {
+  await withSchedules([schedule()], async (path, engine) => {
+    await engine.runJob({
+      command: "check",
+      configPath: "/fake/snapraid.conf",
+      afterRun: () => executeScheduledCommand(path, engine, undefined, "nightly", { pollMs: 1, maxWaitMs: 10 }),
+    });
+    expect(engine.jobs).toEqual(["check"]);
+    expect((await read(path))[0].lastOutcome?.skipReason).toEqual("job_running");
+  });
+});
+
+test("scheduler - two schedules due at the same time both run, one after the other", async () => {
+  // Every second, so both fire together
+  const cron = { cronExpression: "* * * * * *", touchBefore: false, scrubAfter: null };
+  const both = [schedule({ id: "a", ...cron }), schedule({ id: "b", ...cron, command: "check", args: ["-a"] })];
+  await withSchedules(both, async (path, engine) => {
+    const scheduler = createScheduler(path, engine);
+    await scheduler.loadSchedules();
+    await Bun.sleep(1100);
+    await scheduler.stopAll();
+    expect([...new Set(engine.jobs)].sort()).toEqual(["check -a", "sync"]);
+    for (const { lastOutcome } of await read(path)) expect(lastOutcome?.result).toEqual("ok");
+  });
+});
+
+test("scheduler - changes at the same moment do not drop each other", async () => {
+  await withSchedules([schedule({ id: "a" }), schedule({ id: "b" })], async (path, engine) => {
+    const scheduler = createScheduler(path, engine);
+    await Promise.all([
+      scheduler.updateSchedule("a", { name: "A" }),
+      scheduler.updateSchedule("b", { name: "B" }),
+      scheduler.createSchedule(schedule({ name: "C", enabled: false })),
+    ]);
+    await scheduler.stopAll();
+    expect((await read(path)).map((s) => s.name)).toEqual(["A", "B", "C"]);
+  });
+});

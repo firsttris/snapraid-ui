@@ -96,7 +96,7 @@ A `scrub` schedule (and *Scrub afterwards*) runs one of these plans:
 
 ## The schedule list
 
-*Next 7 days* at the top shows, for each day, which enabled schedule runs when, coloured by command. A schedule that runs several times a day shows its first time and how often, e.g. "3×". A run that is [skipped once](#skipping-the-next-run) is struck through. A schedule that starts while another job is running is skipped, so this is where you spot two jobs at the same time.
+*Next 7 days* at the top shows, for each day, which enabled schedule runs when, coloured by command. A schedule that runs several times a day shows its first time and how often, e.g. "3×". A run that is [skipped once](#skipping-the-next-run) is struck through. Schedules due at the same time run one after the other.
 
 Each row below shows:
 
@@ -126,7 +126,7 @@ A scheduled run does not start, and is recorded as *Skipped*, in these cases (ch
 
 | Reason | Shown as |
 |---|---|
-| Another job (manual or scheduled) is already running | *Another job was running.* |
+| Another job (manual or scheduled) was running and did not finish within 6 hours | *Another job was running.* |
 | A disk of this configuration is being replaced with the [replacement wizard](disks.md) | *A disk is being replaced, scheduled jobs are paused.* |
 | A data disk is missing or empty, or a parity file is gone (`sync`, `scrub`, `touch`, `check` and `fix` only) | "d3 missing or empty, probably not mounted. …" |
 | The [sync guard](#sync-guard) stopped a sync | "… deleted files, more than allowed …", "… changed files, more than allowed …" or "Diff before sync failed: …" |
@@ -134,7 +134,9 @@ A scheduled run does not start, and is recorded as *Skipped*, in these cases (ch
 
 The disk check reads `snapraid status`, which only reads the content file and does not touch the disks. A disk counts as missing when its directory does not exist, or is empty (apart from `lost+found`) while the content file lists files on it. A disk on another filesystem than at the last sync is only flagged on the dashboard, it does not stop the schedule: that is expected after replacing a disk, and the next sync records the new filesystem.
 
-Skipped runs are not queued or retried. The schedule simply runs again at its next time. Each skip, except one you asked for, sends a *A scheduled job was skipped* notification, if that event is enabled under [Notifications](notifications.md#events).
+A schedule that is due while another job runs waits for it, up to 6 hours, and then goes through the checks above. Several waiting schedules run one after the other. One that is due again while it still waits or runs does not start a second time.
+
+Skipped runs are not retried. The schedule simply runs again at its next time. Each skip, except one you asked for, sends a *A scheduled job was skipped* notification, if that event is enabled under [Notifications](notifications.md#events).
 
 Scheduled jobs of a configuration stay paused from the start of a disk replacement until the wizard's final sync has succeeded. Schedules of other configurations keep running.
 

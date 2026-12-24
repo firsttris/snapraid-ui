@@ -97,7 +97,7 @@ The schedule list shows the reason of a skipped run, and you can get a notificat
 
 | Reason | Meaning |
 |---|---|
-| *Another job was running.* | A job was still running when the schedule was due. The run is skipped, not queued. Spread your schedules apart. |
+| *Another job was running.* | Another job was still running 6 hours after the schedule was due. Until then a schedule waits for its turn. Spread your schedules apart, or let the long job check less at a time. |
 | *A disk is being replaced, scheduled jobs are paused.* | A [disk replacement](disks.md#replacing-a-failed-disk) of this configuration is in progress. Finish it, or click **Stop replacing** in the wizard. |
 | *N deleted files, more than allowed.* | The [sync guard](scheduling.md#sync-guard) found more deleted files than the limit. Check on **Changes** whether a disk is missing, then start the sync manually. |
 | *Diff before sync failed: …* | The diff that the sync guard runs before the sync failed, often for the same reasons a sync would (missing disk, lock held by another process). |

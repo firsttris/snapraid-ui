@@ -537,6 +537,7 @@ export const createDaemonEngine = (options: DaemonEngineOptions): SnapRaidEngine
   };
 
   const runOnDaemon = async ({ command, configPath, args = [], onOutput, afterRun }: JobRequest): Promise<JobOutcome> => {
+    requireIdle();
     const timestamp = new Date().toISOString();
     state.current = { command, configPath, startTime: timestamp, processId: `daemon-pending-${Date.now()}` };
     state.number = null;
@@ -592,13 +593,17 @@ export const createDaemonEngine = (options: DaemonEngineOptions): SnapRaidEngine
   };
 
   const requireIdle = () => {
-    if (state.current) throw new EngineBusyError("job");
+    if (state.current || fallback.currentJob()) throw new EngineBusyError("job");
   };
 
   return {
     kind: "daemon",
 
-    runJob: (request) => (DAEMON_COMMANDS.includes(request.command) ? runOnDaemon(request) : fallback.runJob(request)),
+    runJob: (request) => {
+      if (DAEMON_COMMANDS.includes(request.command)) return runOnDaemon(request);
+      if (state.current) return Promise.reject(new EngineBusyError("job"));
+      return fallback.runJob(request);
+    },
 
     abortJob: (processId) => {
       if (state.current?.processId === processId) {
@@ -623,7 +628,6 @@ export const createDaemonEngine = (options: DaemonEngineOptions): SnapRaidEngine
 
     readStatus: async (): Promise<StatusReading> => {
       requireIdle();
-      if (fallback.currentJob()) throw new EngineBusyError("job");
       const [array, disks] = await Promise.all([
         client.get<DaemonArray>("/v1/array"),
         client.get<DaemonDisks>("/v2/disks"),

@@ -6,6 +6,7 @@ import { broadcast, closeAllClients, handleWebSocketUpgrade, websocket } from ".
 import { setBroadcast, setSnapraidLogManager } from "./routes/snapraid.ts";
 import { activeEngine, type SnapRaidEngine, setEngine, wrapJobs } from "./engine/engine.ts";
 import { createCliEngine } from "./engine/cli-engine.ts";
+import { stopJobs } from "./executors/command-executor.ts";
 import { buildEngine, loadEngineSettings } from "./engine/engine-settings.ts";
 import { engineRoutes, setEngineApplier } from "./routes/engine.ts";
 import { createLogManager } from "./snapraid/log-manager.ts";
@@ -224,6 +225,22 @@ const main = async (): Promise<void> => {
     config.logs.maxFiles,
     config.logs.maxAge
   );
+
+  // docker stop, systemctl stop or Ctrl+C: SnapRAID stops at the next block and saves its state, like
+  // the abort button. A task of snapraid-daemon goes on, it does not belong to this process.
+  let exiting = false;
+  const exit = async () => {
+    if (exiting) process.exit(1); // Asked twice, don't wait
+    exiting = true;
+    const scheduled = scheduler.stopAll();
+    if (cli.currentJob()) console.log("Stopping the running job before exiting...");
+    await stopJobs();
+    // Its outcome and notification; not forever, a daemon's task may keep a schedule running
+    await Promise.race([scheduled, new Promise((resolve) => setTimeout(resolve, 5000))]);
+    process.exit(0);
+  };
+  process.on("SIGTERM", exit);
+  process.on("SIGINT", exit);
 
   frontend = await loadFrontend();
   if (!frontend) console.log("🖥️  Frontend not built, serving the API only (development: the Vite dev server)");

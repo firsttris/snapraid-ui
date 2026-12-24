@@ -144,6 +144,7 @@ Pick the way that suits your server:
 
 ```bash
 docker run -d --name snapraid-ui \
+  --stop-timeout 120 \
   --privileged \
   -p 3000:80 \
   -e TZ=Europe/Berlin \

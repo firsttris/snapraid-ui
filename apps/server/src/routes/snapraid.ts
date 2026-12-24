@@ -220,6 +220,11 @@ const startJob = (
       }
       return outcome;
     } catch (error) {
+      // Another job got in first: nothing of this one ran, an error would end the other one in the UI
+      if (error instanceof EngineBusyError) {
+        console.warn(`${command} not started: ${error.message}`);
+        return null;
+      }
       state.broadcastFn({
         type: "error",
         command,

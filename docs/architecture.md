@@ -45,6 +45,8 @@ The container runs a single process, the backend (in `/app/apps/server`), under 
 bun src/main.ts
 ```
 
+On `SIGTERM` it starts no more jobs, stops a running SnapRAID like the abort button does (`SIGINT`: it stops at the next block and saves its state), resumes paused containers and exits. Docker waits only 10 seconds by default, so the examples set `stop_grace_period: 2m` (`--stop-timeout 120`).
+
 It listens on port 80 (`PORT=80`) and answers `/api` and `/ws` itself. Every other path goes to the frontend: Nitro builds the server-side rendering and the static files (`apps/web/.output/`) with its `standard` preset into one fetch handler, which `apps/server/src/http/frontend.ts` loads from `apps/web/.output/server/index.mjs`.
 
 ```mermaid

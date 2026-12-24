@@ -223,8 +223,10 @@ WorkingDirectory=$DATA_DIR
 User=root
 Restart=on-failure
 RestartSec=5
-# A running sync or scrub gets time to stop cleanly
-TimeoutStopSec=30
+# A running sync or scrub gets time to stop cleanly; the signal goes to SnapRAID UI only,
+# which stops SnapRAID itself
+KillMode=mixed
+TimeoutStopSec=120
 
 [Install]
 WantedBy=multi-user.target

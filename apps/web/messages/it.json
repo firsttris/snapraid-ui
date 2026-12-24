@@ -1195,7 +1195,7 @@
   "schedules_week_title": "Prossimi 7 giorni",
   "schedules_week_times": "{count}×",
   "schedules_week_many": "{count}+×",
-  "schedules_week_hint": "Una pianificazione che parte mentre è in corso un altro job viene saltata.",
+  "schedules_week_hint": "Le pianificazioni previste alla stessa ora vengono eseguite una dopo l’altra.",
   "schedules_guard_short": "Protezione sync: {limits}",
   "schedules_guard_deleted": "max {count} eliminati",
   "schedules_guard_updated": "max {count} modificati",

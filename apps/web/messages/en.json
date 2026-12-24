@@ -1209,7 +1209,7 @@
   "schedules_week_title": "Next 7 days",
   "schedules_week_times": "{count}×",
   "schedules_week_many": "{count}+×",
-  "schedules_week_hint": "A schedule that starts while another job is running is skipped.",
+  "schedules_week_hint": "Schedules due at the same time run one after the other.",
   "schedules_guard_short": "Sync guard: {limits}",
   "schedules_guard_deleted": "at most {count} deleted",
   "schedules_guard_updated": "at most {count} changed",
