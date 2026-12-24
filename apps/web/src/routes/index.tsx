@@ -17,6 +17,7 @@ import { DashboardActions } from '../components/health/DashboardActions'
 import { StatusAge } from '../components/health/StatusAge'
 import { OutputConsole } from '../components/OutputConsole'
 import { PageLayout } from '../components/PageLayout'
+import { ProtectionChecklist } from '../components/ProtectionChecklist'
 import { ScrubDialog } from '../components/ScrubDialog'
 import { SyncPreviewDialog } from '../components/SyncPreviewDialog'
 import {
@@ -182,6 +183,14 @@ function Dashboard() {
   )
 
   const configFile = selectedConfig.replace(/^.*[/\\]/, '')
+  const ownSchedules = useMemo(
+    () =>
+      schedules?.filter(
+        (schedule) =>
+          schedule.configPath.replace(/^.*[/\\]/, '') === configFile,
+      ),
+    [schedules, configFile],
+  )
   const nextSchedule = useMemo(
     () =>
       schedules
@@ -398,6 +407,13 @@ function Dashboard() {
           smartCritical={smartCritical}
           smartWatch={smartWatch}
           fsDegraded={fsDegraded}
+        />
+
+        <ProtectionChecklist
+          key={selectedConfig}
+          configPath={selectedConfig}
+          schedules={ownSchedules}
+          lastRuns={lastRuns}
         />
 
         {!job.isRunning && forceStop && (

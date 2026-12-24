@@ -44,6 +44,12 @@ When you edit an existing schedule, the form opens on the matching choice, or wi
 > [!NOTE]
 > Times are evaluated in the local time zone of the backend process, i.e. the container's time zone, or the host's without Docker.
 
+### Missed runs
+
+*Catch up on missed runs* covers a server that was off at the scheduled time, e.g. one that is switched on only when needed. The job then runs once, 5 minutes after SnapRAID UI has started, no matter how many runs were missed. It doesn't when the next regular run is less than an hour away. The checks before a run (disks, sync guard) apply as always.
+
+The option is on for new schedules and off for those created before it existed.
+
 ## The nightly sync routine
 
 A `sync` schedule can run more commands in the same run, under *Sequence*. All of them are off for a new schedule:

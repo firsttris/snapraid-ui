@@ -177,6 +177,9 @@ export const ScheduleForm = ({
         : DEFAULT_SCRUB_OPTIONS,
   )
 
+  // A run missed while the server was off; schedules from before this option keep off
+  const [catchUp, setCatchUp] = useState(schedule ? !!schedule.catchUp : true)
+
   // Sync guard: off for new schedules
   const [guard, setGuard] = useState(
     schedule?.maxDeletedFiles != null || schedule?.maxUpdatedFiles != null,
@@ -260,6 +263,7 @@ export const ScheduleForm = ({
             : [],
       maxDeletedFiles: isSync ? limit(maxDeletedFiles) : null,
       maxUpdatedFiles: isSync ? limit(maxUpdatedFiles) : null,
+      catchUp,
       touchBefore: isSync && touchBefore,
       scrubAfter: isSync && scrubAfter ? scrubArgs(scrubAfterOptions) : null,
     })
@@ -508,6 +512,16 @@ export const ScheduleForm = ({
               {m.schedules_edit_cron()}
             </Button>
           )}
+
+          <div className="rounded-lg border">
+            <OptionRow
+              id={fieldId('catch-up')}
+              title={m.schedules_catch_up()}
+              hint={m.schedules_catch_up_hint()}
+              checked={catchUp}
+              onCheckedChange={setCatchUp}
+            />
+          </div>
         </Section>
 
         {command === 'scrub' && (

@@ -102,7 +102,7 @@ snapraid.post("/abort", (c) => {
   return c.json({ success: aborted });
 });
 
-// GET /api/snapraid/last-runs - Last sync and scrub of a config
+// GET /api/snapraid/last-runs - Last sync, scrub and fix of a config
 snapraid.get("/last-runs", async (c) => {
   const relativePath = c.req.query("path");
 
@@ -124,8 +124,10 @@ snapraid.get("/last-runs", async (c) => {
       sync: await state.logManager.findLastRun("sync", configPath, runningLog),
       scrub: await state.logManager.findLastRun("scrub", configPath, runningLog),
     };
+    // Restored something once, for the dashboard's checklist
+    const fix = await state.logManager.findLastRun("fix", configPath, runningLog);
     const nothingToSync = await nothingToSyncSince(configPath, sync?.timestamp);
-    return c.json({ sync, scrub, nothingToSync });
+    return c.json({ sync, scrub, fix, nothingToSync });
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }

@@ -1,10 +1,14 @@
+import { startMonthlyReport } from "./notifications/monthly-report.ts";
+import { sendReport } from "./notifications/send-report.ts";
+import { loadNotificationSettings } from "./notifications/notifications.ts";
+import { recordRun } from "./snapraid/run-history.ts";
 import type { Server } from "bun";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { loadAppConfig } from "./config/config-parser.ts";
 import { broadcast, closeAllClients, handleWebSocketUpgrade, websocket } from "./http/websocket.ts";
 import { setBroadcast, setSnapraidLogManager } from "./routes/snapraid.ts";
-import { activeEngine, type SnapRaidEngine, setEngine, wrapJobs } from "./engine/engine.ts";
+import { activeEngine, type SnapRaidEngine, setEngine, wrapJobs, EngineBusyError } from "./engine/engine.ts";
 import { createCliEngine } from "./engine/cli-engine.ts";
 import { stopJobs } from "./executors/command-executor.ts";
 import { buildEngine, loadEngineSettings } from "./engine/engine-settings.ts";
@@ -134,9 +138,15 @@ const main = async (): Promise<void> => {
     const { logs } = await loadAppConfig();
     await logManager.rotateLogs(logs.maxFiles, logs.maxAge);
   };
-  const withLogRotation = (next: SnapRaidEngine): SnapRaidEngine =>
+  const withRunHistory = (next: SnapRaidEngine): SnapRaidEngine =>
     wrapJobs(next, async (request, run) => {
-      const outcome = await run(request);
+      const { command, configPath } = request;
+      const outcome = await run(request).catch(async (error) => {
+        // A job that never started because another one runs is no failed run
+        if (!(error instanceof EngineBusyError)) await recordRun({ command, configPath, result: "error" });
+        throw error;
+      });
+      await recordRun({ command, configPath, result: outcome.report.result });
       await rotateLogs().catch((error) => console.error("Failed to delete old logs:", error));
       return outcome;
     });
@@ -145,7 +155,7 @@ const main = async (): Promise<void> => {
     next.onProgress((job, progress) =>
       broadcast({ type: "progress", command: job.command, processId: job.processId, progress })
     );
-    setEngine(withLogRotation(withRememberedDiffs(withRestoredOwnership(next))));
+    setEngine(withRunHistory(withRememberedDiffs(withRestoredOwnership(next))));
   };
   const engineSettings = await loadEngineSettings();
   applyEngine(buildEngine(engineSettings, cli));
@@ -180,6 +190,10 @@ const main = async (): Promise<void> => {
         throw error;
       }
     }),
+    {
+      onSkipped: ({ command, configPath }) =>
+        void recordRun({ command, configPath: resolveFromBase(configPath), result: "skipped" }),
+    },
   );
   
   // Set output callback for scheduled jobs
@@ -232,6 +246,10 @@ const main = async (): Promise<void> => {
 
   // Perform initial log rotation
   await rotateLogs();
+
+  startMonthlyReport(async (from, to) => {
+    if ((await loadNotificationSettings()).events.monthly_report) await sendReport(from, to);
+  });
 
   // docker stop, systemctl stop or Ctrl+C: SnapRAID stops at the next block and saves its state, like
   // the abort button. A task of snapraid-daemon goes on, it does not belong to this process.

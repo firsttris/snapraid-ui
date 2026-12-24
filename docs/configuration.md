@@ -54,6 +54,8 @@ All state lives in one directory, `/app/snapraid` in the container. Mount it as 
 | `.session-secret` | Random key that signs login sessions, created on first start with the login enabled (file mode `600`). |
 | `auth.json` | The password changed in the UI (as a hash) and the passkeys, once there are any (file mode `600`). See [Security](security.md#changing-the-password). |
 | `config-versions/` | The last 20 versions of each `snapraid.conf` changed in the UI, see [SnapRAID config files](#snapraid-config-files). |
+| `run-history.json` | Which jobs ran and how they ended, 70 days, for the [monthly report](notifications.md#monthly-report). |
+| `monthly-report.json` | The last month reported. |
 | `logs/` | One log file per SnapRAID run, see [Log retention](#log-retention). |
 
 Files that don't exist yet are created when they are first needed. The container runs as root, so the files on the host belong to root.
@@ -104,7 +106,7 @@ Every SnapRAID run writes a log file named `<command>-YYYYMMDD-HHMMSS.log` (time
 - after every job and when the backend starts, and
 - when you click *Clean Old* on the *Logs* page.
 
-A log is deleted when it is older than `maxAge` days, or when it is not among the newest `maxFiles` logs. The defaults keep up to 100 logs and nothing older than 30 days. The current retention is shown at the top of the *Logs* page. Change it with *Retention* on that page; an empty field means no limit. The last sync, scrub and check of each array are always kept, because the dashboard reads them.
+A log is deleted when it is older than `maxAge` days, or when it is not among the newest `maxFiles` logs. The defaults keep up to 100 logs and nothing older than 30 days. The current retention is shown at the top of the *Logs* page. Change it with *Retention* on that page; an empty field means no limit. The last sync, scrub, check and fix of each array are always kept, because the dashboard reads them.
 
 More about reading logs in [Logs](logs.md).
 

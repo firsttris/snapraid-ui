@@ -187,6 +187,7 @@ export interface LastRun {
 export interface LastRuns {
   sync: LastRun | null;
   scrub: LastRun | null;
+  fix?: LastRun | null; // Only from the UI's logs
   // The latest diff after the last sync that found nothing to sync (ISO string): the array is
   // protected as of then, so the sync is not overdue
   nothingToSync?: string | null;
@@ -355,6 +356,8 @@ export interface Schedule {
   maxUpdatedFiles?: number | null;
   // The next timed run is skipped once, then this is cleared; "Run now" ignores it
   skipNext?: boolean;
+  // The server was off when a run was due: run it once the server is back
+  catchUp?: boolean;
   // sync only: run `touch` first, files with a zero sub-second timestamp get one so moves are detected
   touchBefore?: boolean;
   // sync only: scrub args to run after a successful sync, null or missing runs no scrub
@@ -684,7 +687,7 @@ export interface DaemonCheck {
 }
 
 // Notifications
-export type NotificationEvent = 'job_failed' | 'data_errors' | 'schedule_skipped' | 'smart_warning' | 'job_succeeded';
+export type NotificationEvent = 'job_failed' | 'data_errors' | 'schedule_skipped' | 'smart_warning' | 'job_succeeded' | 'monthly_report';
 export type NotificationChannel = 'email' | 'ntfy' | 'webhook';
 
 // Returned instead of stored passwords and tokens; sending it back keeps the stored value

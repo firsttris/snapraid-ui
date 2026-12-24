@@ -32,7 +32,7 @@ const parseLogTimestamp = (dateStr: string, timeStr: string): string => {
 
 export { parseRunResult };
 
-const KEEP_NEWEST: SnapRaidCommand[] = ["sync", "scrub", "check"];
+const KEEP_NEWEST: SnapRaidCommand[] = ["sync", "scrub", "check", "fix"];
 
 const LOG_NAME = /^([\w-]+)-(\d{8})-(\d{6})\.log$/;
 
@@ -189,8 +189,8 @@ export const createLogManager = (logDirectory: string): LogManager => {
   };
 
   /**
-   * Delete old log files based on maxFiles and maxAge. The last sync, scrub and check of each array
-   * stay: the dashboard and the check report read them, and a scrub can be longer ago than maxAge.
+   * Delete old log files based on maxFiles and maxAge. The last sync, scrub, check and fix of each
+   * array stay: the dashboard and the check report read them, and a scrub can be longer ago than maxAge.
    */
   const rotateLogs = async (maxFiles: number, maxAge: number): Promise<number> => {
     const logs = await listLogs();

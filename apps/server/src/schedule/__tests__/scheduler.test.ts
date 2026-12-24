@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { assertRejects } from "../../__tests__/assert-error.ts";
 import { join } from "node:path";
 import type { Schedule, ScheduleConfig } from "@shared/types.ts";
-import { createScheduler, executeScheduledCommand } from "../scheduler.ts";
+import { createScheduler, executeScheduledCommand, isMissed } from "../scheduler.ts";
 import { createFakeEngine, type FakeEngineOptions } from "../../engine/__tests__/fake-engine.ts";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -221,5 +221,41 @@ test("scheduler - changes at the same moment do not drop each other", async () =
     ]);
     await scheduler.stopAll();
     expect((await read(path)).map((s) => s.name)).toEqual(["A", "B", "C"]);
+  });
+});
+
+test("scheduler - a run missed while the server was off is made up for once", async () => {
+  const past = { nextRun: "2026-01-02T03:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", catchUp: true };
+  // Once a year, so the next regular run is not near
+  const yearly = { cronExpression: "0 3 2 1 *", touchBefore: false, scrubAfter: null };
+  const now = Date.parse("2026-06-01T12:00:00.000Z");
+  expect(isMissed(schedule({ ...yearly, ...past }), now)).toEqual(true);
+  expect(isMissed(schedule({ ...yearly, ...past, catchUp: false }), now)).toEqual(false);
+  expect(isMissed(schedule({ ...yearly, ...past, enabled: false }), now)).toEqual(false);
+  expect(isMissed(schedule({ ...yearly, ...past, updatedAt: "2026-03-01T00:00:00.000Z" }), now)).toEqual(false);
+  expect(isMissed(schedule({ ...yearly, ...past, cronExpression: "* * * * *" }))).toEqual(false);
+
+  const both = [schedule({ id: "a", ...yearly, ...past }), schedule({ id: "b", ...yearly, ...past, catchUp: false })];
+  await withSchedules(both, async (path, engine) => {
+    for (let start = 0; start < 2; start++) {
+      const scheduler = createScheduler(path, engine, { catchUpDelayMs: 1 });
+      await scheduler.loadSchedules();
+      await Bun.sleep(50);
+      await scheduler.stopAll();
+    }
+    expect(engine.jobs).toEqual(["sync"]);
+    expect(Date.parse((await read(path))[0].nextRun ?? "")).toBeGreaterThan(Date.now());
+  });
+});
+
+test("scheduler - what was due before a schedule was switched on again or restored was not missed", async () => {
+  const old = { cronExpression: "0 3 2 1 *", nextRun: "2026-01-02T03:00:00.000Z", catchUp: true };
+  await withSchedules([schedule({ id: "a", enabled: false, ...old }), schedule({ id: "b", ...old })], async (path, engine) => {
+    const scheduler = createScheduler(path, engine);
+    const enabled = await scheduler.updateSchedule("a", { enabled: true });
+    expect(isMissed(enabled)).toEqual(false);
+    await scheduler.reloadSchedules();
+    await scheduler.stopAll();
+    expect((await read(path)).some((s) => isMissed(s))).toEqual(false);
   });
 });

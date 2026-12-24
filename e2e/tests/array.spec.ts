@@ -50,7 +50,7 @@ test('scrub finds silently corrupted data, one click repairs and verifies it', a
   await dialog.getByRole('button', { name: 'Start scrub' }).click()
 
   await expectHealth(page, 'Errors found', 60_000)
-  await expect(page.getByText(/\d+ bad blocks found/)).toBeVisible()
+  await expect(page.getByText(/\d+ bad blocks? found/)).toBeVisible()
   // One click: fix -e, then scrub -p bad, which clears the bad blocks
   await page.getByRole('button', { name: 'Repair and verify' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Repair' }).click()

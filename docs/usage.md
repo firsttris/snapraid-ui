@@ -108,6 +108,10 @@ When there is something to do, a notice above the cards offers the matching acti
 - **Bad blocks**: *Repair and verify* restores the bad blocks from parity (`fix -e`) after a confirmation, and then checks them again (`scrub -p bad`), which clears them once they are good. The scrub only follows a successful repair, and only if no other job started in between. *Verify only (scrub -p bad)* runs the check alone, e.g. after a repair done by hand.
 - **Files without sub-second timestamps**: *Run touch*, so SnapRAID can reliably detect moved and copied files (`snapraid touch`).
 
+### Finish your protection
+
+After the first sync a checklist shows what is still missing: a schedule for sync and scrub, notifications, a login, and a test restore. For the test restore, copy a small file to a data disk, run a sync, delete the copy and restore it under *Changes*. The list disappears once everything is done, or with *Hide* (per array, in this browser).
+
 ### Disks
 
 The *Disks* card lists every data and parity disk of the configuration. The header line sums up the array (*… protected · … free*), and *SMART details* opens the [SMART page](smart.md).

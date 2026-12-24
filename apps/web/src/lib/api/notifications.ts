@@ -39,6 +39,15 @@ export const notificationsApi = {
     return response.json()
   },
 
+  // The report of the last 30 days, with the saved settings
+  report: async (): Promise<NotificationTestResult[]> => {
+    const response = await apiFetch(`${API_BASE}/notifications/report`, {
+      method: 'POST',
+    })
+    if (!response.ok) throw await apiError(response)
+    return response.json()
+  },
+
   // Pings the heartbeat URL as entered, before it is saved
   heartbeat: async (
     settings: NotificationSettings,

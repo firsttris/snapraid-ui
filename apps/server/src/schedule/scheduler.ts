@@ -62,8 +62,9 @@ const mergeScheduleUpdates = (
     updatedAt: new Date().toISOString(),
   };
 
-  if (updates.cronExpression) {
-    const nextRun = validateCronExpression(updates.cronExpression);
+  // Switched on again it starts from now, the runs while it was off were not missed
+  if (updates.cronExpression || (updates.enabled && !existing.enabled)) {
+    const nextRun = validateCronExpression(merged.cronExpression);
     merged.nextRun = nextRun?.toISOString();
   }
 
@@ -125,6 +126,7 @@ export interface RunOptions {
   maxWaitMs?: number;
   pollMs?: number;
   isStopped?: () => boolean;  // The backend is about to exit
+  onSkipped?: (schedule: Schedule) => void; // A guard stopped the run
 }
 
 /**
@@ -269,6 +271,7 @@ export const executeScheduledCommand = async (
   if (skip) {
     console.warn(`Scheduled job skipped: ${schedule.name} (${skip.skipReason})`);
     await updateStoredSchedule(configPath, scheduleId, { nextRun, lastOutcome: skip });
+    options.onSkipped?.(schedule);
     await notifySkipped(schedule.name, snapraidConfigPath, skip);
     return;
   }
@@ -336,6 +339,32 @@ export const executeScheduledCommand = async (
   await heartbeatAfterRun(reports, notRun);
 };
 
+// Time for the disks to be mounted and the other containers to start
+const CATCH_UP_DELAY_MS = 5 * 60_000;
+// Due again this soon, the regular run is enough
+const CATCH_UP_MARGIN_MS = 60 * 60_000;
+
+const nextRunOf = (schedule: Schedule): string | undefined => {
+  try {
+    return new Cron(schedule.cronExpression).nextRun()?.toISOString();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether a run was due while the backend was off and should be made up for. The stored next run is
+ * moved on by each run, so it only lies in the past when that run never came.
+ */
+export const isMissed = (schedule: Schedule, now = Date.now()): boolean => {
+  if (!schedule.enabled || !schedule.catchUp || !schedule.nextRun) return false;
+  const due = Date.parse(schedule.nextRun);
+  // Edited after it was due, by a version that did not move it on
+  if (due >= now || due < Date.parse(schedule.updatedAt)) return false;
+  const next = nextRunOf(schedule);
+  return !next || Date.parse(next) - now > CATCH_UP_MARGIN_MS;
+};
+
 // Start cron job for schedule
 const startCronJob = (schedule: Schedule, run: () => void): void => {
   // Stop existing job if any
@@ -366,7 +395,12 @@ const stopAllJobs = (): void => {
 };
 
 // Public API factory
-export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
+export const createScheduler = (
+  configPath: string,
+  engine: SnapRaidEngine,
+  { catchUpDelayMs = CATCH_UP_DELAY_MS, onSkipped }: { catchUpDelayMs?: number } & Pick<RunOptions, "onSkipped"> = {},
+) => {
+  let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
   let outputCallback: ((scheduleId: string, chunk: string) => void) | undefined;
   let stopped = false;
   // Schedules waiting or running, and the end of the last of them
@@ -384,7 +418,7 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       .then(() =>
         stopped
           ? undefined
-          : executeScheduledCommand(configPath, engine, outputCallback, id, { ...options, isStopped: () => stopped })
+          : executeScheduledCommand(configPath, engine, outputCallback, id, { ...options, onSkipped, isStopped: () => stopped })
       )
       .catch((error) => console.error(`Schedule ${id} run failed:`, error))
       .finally(() => {
@@ -410,12 +444,22 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       schedules
         .filter((schedule) => schedule.enabled)
         .forEach((schedule) => start(schedule));
+
+      const missed = schedules.filter((schedule) => isMissed(schedule));
+      if (missed.length === 0) return;
+      console.log(`Missed while SnapRAID UI was off, runs soon: ${missed.map((schedule) => schedule.name).join(", ")}`);
+      catchUpTimer = setTimeout(() => missed.forEach((schedule) => enqueue(schedule.id)), catchUpDelayMs);
     },
 
     // Schedules replaced on disk, e.g. by restoring a backup
     reloadSchedules: async (): Promise<void> => {
       stopAllJobs();
-      const schedules = await loadSchedulesFromFile(configPath);
+      clearTimeout(catchUpTimer);
+      // The backup may be old, what was due since then is nothing to catch up on
+      const schedules = await changeSchedules(configPath, (stored) => {
+        const schedules = stored.map((schedule) => ({ ...schedule, nextRun: nextRunOf(schedule) }));
+        return { schedules, result: schedules };
+      });
       schedules
         .filter((schedule) => schedule.enabled)
         .forEach((schedule) => start(schedule));
@@ -502,6 +546,7 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
      */
     stopAll: (): Promise<void> => {
       stopped = true;
+      clearTimeout(catchUpTimer);
       stopAllJobs();
       return queue;
     },
