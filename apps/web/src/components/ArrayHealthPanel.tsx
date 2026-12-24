@@ -247,7 +247,7 @@ export const ArrayHealthPanel = ({
               </ul>
             )}
             {message && <p>{message}</p>}
-            {health === 'scrub_failed' && lastScrub && (
+            {health === 'scrub_failed' && lastScrub?.logFile && (
               <LogLink logFile={lastScrub.logFile} />
             )}
             {(health === 'failing' || health === 'watch') && (
@@ -297,7 +297,7 @@ export const ArrayHealthPanel = ({
                 >
                   {m.health_restart_sync()}
                 </Button>
-                {lastSyncFailed && lastSync && (
+                {lastSyncFailed && lastSync?.logFile && (
                   <LogLink logFile={lastSync.logFile} />
                 )}
               </div>

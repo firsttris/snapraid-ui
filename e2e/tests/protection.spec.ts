@@ -12,7 +12,7 @@ test('the checklist appears after the first sync and ticks off schedule and test
   await app.addArray(array, 'Checklist')
   await page.goto('/')
   const checklist = page.getByTestId('protection-checklist')
-  await expect(page.getByRole('status')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Details' })).toBeVisible()
   await expect(checklist).toHaveCount(0)
 
   await app.api.post(`${API_URL}/snapraid/execute`, { data: { command: 'sync', configPath: array.storedPath, args: [] } })
@@ -36,7 +36,7 @@ test('the checklist appears after the first sync and ticks off schedule and test
   await checklist.getByRole('button', { name: 'Hide' }).click()
   await expect(checklist).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('status')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Details' })).toBeVisible()
   await expect(checklist).toHaveCount(0)
 })
 
