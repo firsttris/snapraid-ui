@@ -12,7 +12,8 @@ import {
 } from "../disks/disk-replacement.ts";
 import type { JobOutcome } from "../engine/engine.ts";
 import { msg } from "@shared/i18n.ts";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 
 type StartJob = (
   command: SnapRaidCommand,
@@ -88,7 +89,7 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
       if (!(await isDirectory(directory))) {
         return c.json({ error: msg("server_error_not_a_directory", { path: directory }) }, 400);
       }
-      await writeFile(path, config);
+      await writeConfigFile(path, config);
 
       // Restarting the same disk keeps its original path, the config already points to the new one
       const resumed = existing && existing.diskName === diskName && !existing.completedAt ? existing : null;

@@ -42,6 +42,13 @@
   "config_editor_validating": "Validating...",
   "config_editor_unsaved_changes": "● Unsaved changes",
   "config_editor_unsaved_confirm": "You have unsaved changes. Are you sure you want to close?",
+  "config_versions_title": "Earlier versions",
+  "config_versions_intro": "Every change made here keeps the previous snapraid.conf. Green lines come back, red ones go. SnapRAID's parity and content files are not touched.",
+  "config_versions_loading": "Loading earlier versions…",
+  "config_versions_none": "No earlier version yet that differs from the current one.",
+  "config_versions_until": "Until {time}",
+  "config_versions_restore": "Restore",
+  "config_versions_restored": "Earlier version restored",
   "config_editor_lines": "Lines",
   "data_disk_title": "Data Disks",
   "data_disk_add_disk": "Add Data Disk",
@@ -183,7 +190,21 @@
   "diff_report_moved": "Moved",
   "diff_report_copied": "Copied",
   "diff_report_restored": "Restored",
-  "status_modal_bad_blocks_title": "{count} bad blocks",
+  "status_modal_bad_blocks_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} bad block",
+        "countPlural=other": "{count} bad blocks"
+      }
+    }
+  ],
   "status_modal_bad_blocks_msg": "Scrub or check found blocks that do not match the parity. Repair them with “Repair (fix -e)” on the dashboard, then verify with scrub -p bad.",
   "status_modal_error_title": "SnapRAID reports an error",
   "status_modal_error_msg": "The output below has the details.",
@@ -216,6 +237,10 @@
   "health_title": "Array health",
   "health_healthy": "All good",
   "health_healthy_msg": "Parity complete, no bad blocks. The sync preview shows changes since the last sync.",
+  "health_watch": "Keep an eye on a disk",
+  "health_watch_msg": "The array is protected, but SMART found something on {disks}. Have a look whether it grows.",
+  "health_scrub_failed": "Last scrub failed",
+  "health_scrub_failed_msg": "The parity is complete, but the last scrub ended with an error. The log says why.",
   "health_errors": "Errors found",
   "health_errors_msg": "SnapRAID reports bad blocks. Check the details and run a fix if needed.",
   "health_busy": "Job running",
@@ -301,6 +326,8 @@
   "logs_rotated": "Old log files deleted: {count}",
   "logs_rotate_failed": "Failed to rotate logs: {error}",
   "nav_dashboard": "Dashboard",
+  "nav_health": "Health",
+  "nav_settings": "Settings",
   "nav_smart": "SMART",
   "nav_job_running": "{command} running",
   "onboarding_title": "Welcome to SnapRAID UI",
@@ -333,7 +360,21 @@
   "scrub_dialog_title": "Start scrub",
   "scrub_dialog_intro": "Scrub reads data and parity and compares them with the stored checksums to find silent errors (bit rot).",
   "scrub_dialog_start": "Start scrub",
-  "scrub_bad_blocks_hint": "{count} blocks in the array are marked as bad. After repairing with “fix -e”, “Bad blocks only” verifies that everything is fixed.",
+  "scrub_bad_blocks_hint": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} block in the array is marked as bad. After repairing with “fix -e”, “Bad blocks only” verifies that everything is fixed.",
+        "countPlural=other": "{count} blocks in the array are marked as bad. After repairing with “fix -e”, “Bad blocks only” verifies that everything is fixed."
+      }
+    }
+  ],
   "scrub_plan_default": "Default",
   "scrub_plan_default_desc": "Checks about 8% of the array, only blocks not checked for at least 10 days.",
   "scrub_plan_percent": "Custom amount",
@@ -346,7 +387,21 @@
   "scrub_plan_bad_desc": "Checks only blocks marked as bad, e.g. after a repair.",
   "scrub_plan_full": "Full",
   "scrub_plan_full_desc": "Checks the whole array. Can take many hours.",
-  "health_bad_blocks": "{count} bad blocks found. “Repair and verify” restores them from parity and then checks them again, which clears the error once they are good.",
+  "health_bad_blocks": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} bad block found. “Repair and verify” restores it from parity and then checks it again, which clears the error once it is good.",
+        "countPlural=other": "{count} bad blocks found. “Repair and verify” restores them from parity and then checks them again, which clears the error once they are good."
+      }
+    }
+  ],
   "health_fix_errors": "Repair and verify",
   "health_scrub_bad": "Verify only (scrub -p bad)",
   "health_fix_errors_confirm": "SnapRAID restores the blocks marked as bad from parity and then checks them again. Affected files are rewritten. Continue?",
@@ -445,6 +500,11 @@
   "notifications_event_smart_warning_desc": "A disk reports errors or is likely to fail. Each problem is reported once, until it changes.",
   "notifications_event_job_succeeded": "A job completed",
   "notifications_event_job_succeeded_desc": "A short summary after every successful run, e.g. how many files the sync added.",
+  "notifications_event_monthly_report": "Monthly report",
+  "notifications_event_monthly_report_desc": "On the 1st: what ran, how current the scrub is, how full the array is and which SMART values got worse. It also comes when everything is fine.",
+  "notifications_report_now": "Send the last 30 days now",
+  "notifications_report_save_first": "Save first",
+  "notifications_report_sent": "Report sent",
   "notifications_smart_threshold": "Warn from a yearly failure probability of",
   "notifications_smart_schedule_hint": "SMART is checked by scheduled runs of the SMART command. Create one, e.g. daily, under",
   "notifications_manual_jobs": "Also for jobs started in the UI",
@@ -493,6 +553,8 @@
   "schedules_routine_hint": "Further commands in the same run, each only after the previous one succeeded.",
   "schedules_touch_before": "Run touch first",
   "schedules_touch_before_hint": "Gives files without sub-second timestamps one, so SnapRAID recognizes moved and copied files. File dates stay as they are.",
+  "schedules_catch_up": "Catch up on missed runs",
+  "schedules_catch_up_hint": "If the server was off at that time, the job runs once, 5 minutes after it is back.",
   "schedules_scrub_after": "Scrub afterwards",
   "schedules_scrub_after_hint": "Checks part of the array for silent data corruption, right after the parity is up to date.",
   "schedules_scrub_percent_summary": "{percent}%, older than {days} days",
@@ -526,9 +588,51 @@
   "smart_monitor_per_year": "per year",
   "smart_reason_probability": "failure probability {percent} % per year",
   "smart_reason_temperature": "running hot at {celsius} °C",
-  "smart_reason_reallocated": "{count} reallocated sectors",
-  "smart_reason_pending": "{count} pending sectors (not yet readable)",
-  "smart_reason_uncorrectable": "{count} uncorrectable sectors",
+  "smart_reason_reallocated": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} reallocated sector",
+        "countPlural=other": "{count} reallocated sectors"
+      }
+    }
+  ],
+  "smart_reason_pending": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pending sector (not yet readable)",
+        "countPlural=other": "{count} pending sectors (not yet readable)"
+      }
+    }
+  ],
+  "smart_reason_uncorrectable": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} uncorrectable sector",
+        "countPlural=other": "{count} uncorrectable sectors"
+      }
+    }
+  ],
   "smart_reason_status_fail": "the disk reports itself as failing (SMART FAIL)",
   "smart_reason_status_prefail": "a pre-failure value is below its limit (SMART PREFAIL)",
   "smart_reason_status_logfail": "a pre-failure value was below its limit in the past (SMART LOGFAIL)",
@@ -586,6 +690,11 @@
   "logs_rotate_title": "Clean up old logs",
   "logs_rotate_confirm": "Deletes all logs beyond the configured retention (number of files and maximum age). Recent logs are kept.",
   "logs_rotated_none": "No logs past their retention, nothing deleted",
+  "logs_retention_edit": "Retention",
+  "logs_retention_intro": "Older logs are deleted after each job. The last sync, scrub, check and fix of each array always stay.",
+  "logs_retention_max_files": "Number of logs",
+  "logs_retention_max_age": "Days",
+  "logs_retention_no_limit": "No limit",
   "logs_delete_title": "Delete log",
   "health_view_log": "Log",
   "log_filters_clear_search": "Clear search",
@@ -594,7 +703,21 @@
   "log_running": "Running",
   "log_live": "Live",
   "log_delete_label": "Delete {filename}",
-  "log_list_count": "{count} logs",
+  "log_list_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} log",
+        "countPlural=other": "{count} logs"
+      }
+    }
+  ],
   "log_list_count_filtered": "{shown} of {total}",
   "log_list_no_matches": "No matching logs",
   "log_list_no_matches_hint": "Try another search term or filter.",
@@ -645,6 +768,21 @@
   "log_raw_no_matches": "No lines match",
   "log_raw_show_all": "Show all {count} lines",
   "health_hint_scrub_oldest": "Some blocks were last verified {days} days ago. Regular scrubs verify the oldest blocks each run, while parity can still repair silent data errors.",
+  "checklist_title": "Finish your protection",
+  "checklist_progress": "{done} of {total} done",
+  "checklist_hide": "Hide",
+  "checklist_schedule": "Sync and scrub on a schedule",
+  "checklist_schedule_desc": "New files are only protected after a sync, and only a scrub finds silent errors.",
+  "checklist_schedule_action": "Set up a schedule",
+  "checklist_notify": "Notifications",
+  "checklist_notify_desc": "Hear about a failed job or a dying disk without looking here.",
+  "checklist_notify_action": "Set up notifications",
+  "checklist_login": "Login",
+  "checklist_login_desc": "Without one, everyone in your network can start jobs and change the configuration. Set SNAPRAID_UI_USERNAME and SNAPRAID_UI_PASSWORD.",
+  "checklist_login_action": "Instructions",
+  "checklist_restore": "Test restore",
+  "checklist_restore_desc": "Practise before it matters: copy a small file to a data disk, sync, delete the copy and restore it under Changes.",
+  "checklist_restore_action": "Go to Changes",
   "health_scrub_backlog": "Catching up: each scrub verifies the oldest blocks first.",
   "health_no_log": "No log",
   "smart_reason_unreadable": "SMART data could not be read, the disk is not monitored",
@@ -973,13 +1111,83 @@
   "recovery_col_disk": "Disk",
   "recovery_more": "… and {count} more, narrow the list with the search",
   "recovery_selected": "{count} selected",
-  "recovery_restore": "Restore {count} files",
+  "recovery_restore": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Restore {count} file",
+        "countPlural=other": "Restore {count} files"
+      }
+    }
+  ],
   "recovery_too_many": "At most {max} files at once. Restore them in parts, or all deleted files at once.",
-  "recovery_confirm_deleted": "SnapRAID brings back {count} deleted files from parity, as they were at the last sync. Continue?",
-  "recovery_confirm_changed": "SnapRAID puts back the version of the last sync for {count} files. Their current content is replaced and lost. Continue?",
-  "recovery_started": "Restoring {count} files…",
+  "recovery_confirm_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID brings back {count} deleted file from parity, as it was at the last sync. Continue?",
+        "countPlural=other": "SnapRAID brings back {count} deleted files from parity, as they were at the last sync. Continue?"
+      }
+    }
+  ],
+  "recovery_confirm_changed": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID puts back the version of the last sync for {count} file. Its current content is replaced and lost. Continue?",
+        "countPlural=other": "SnapRAID puts back the version of the last sync for {count} files. Their current content is replaced and lost. Continue?"
+      }
+    }
+  ],
+  "recovery_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Restoring {count} file…",
+        "countPlural=other": "Restoring {count} files…"
+      }
+    }
+  ],
   "server_error_restore_too_many": "At most {max} files at once",
-  "recovery_restored": "{count} files restored. A file restored in place can still show up as changed here until the next sync, its content is the one of the last sync.",
+  "recovery_restored": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file restored. A file restored in place can still show up as changed here until the next sync, its content is the one of the last sync.",
+        "countPlural=other": "{count} files restored. A file restored in place can still show up as changed here until the next sync, its content is the one of the last sync."
+      }
+    }
+  ],
   "automation_ha_title": "Home Assistant",
   "automation_ha_desc": "Each array appears as a device in Home Assistant, through MQTT discovery: health, last sync and scrub, bad blocks, disk temperatures and fill levels, and buttons for sync and scrub.",
   "automation_ha_connected": "Connected",
@@ -1003,8 +1211,36 @@
   "mount_suggestions_title": "Detected disks",
   "mount_suggestions_size": "{size}, {free} free",
   "mount_suggestions_not_empty": "Not empty",
-  "recovery_restore_all_deleted": "Restore all {count} deleted",
-  "recovery_confirm_all_deleted": "SnapRAID brings back all {count} deleted files of every disk from parity, as they were at the last sync (snapraid fix -m). Changed files stay as they are. Continue?",
+  "recovery_restore_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Restore the deleted file",
+        "countPlural=other": "Restore all {count} deleted"
+      }
+    }
+  ],
+  "recovery_confirm_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID brings back the deleted file from parity, as it was at the last sync (snapraid fix -m). Changed files stay as they are. Continue?",
+        "countPlural=other": "SnapRAID brings back all {count} deleted files of every disk from parity, as they were at the last sync (snapraid fix -m). Changed files stay as they are. Continue?"
+      }
+    }
+  ],
   "server_restore_ownership": "▸ SnapRAID UI gave {files} restored files and {folders} folders the owner and permissions of the folder they are in.",
   "server_restore_ownership_failed": "▸ The owner of {count} restored files or folders could not be set, they belong to the user running SnapRAID.",
   "selftest_tab": "Self-test",
@@ -1039,7 +1275,21 @@
   "selftest_about_hours": "about {count} h",
   "selftest_at_hours": "at {hours} h",
   "selftest_hours_ago": "{count} h ago",
-  "selftest_days_ago": "{count} days ago",
+  "selftest_days_ago": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} day ago",
+        "countPlural=other": "{count} days ago"
+      }
+    }
+  ],
   "smart_attr_read_error_rate": "Read error rate",
   "smart_attr_read_error_rate_desc": "Errors while reading from the surface. The raw value is vendor-specific; Seagate packs millions of reads into it, which looks alarming but is normal. Watch the normalized value against the threshold.",
   "smart_attr_spin_up_time": "Spin-up time",
@@ -1138,8 +1388,37 @@
   "changes_none_other": "No file was moved or copied since the last sync.",
   "changes_added_hint": "These files are not protected yet: if a disk fails before the next sync, they cannot be recovered.",
   "changes_other_hint": "Same content under a new name or at a second place. The next sync records them without recomputing parity for the content.",
-  "changes_folder_total": "{count} files",
-  "changes_folder_total_size": "{count} files · {size}",
+  "changes_folder_total": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file",
+        "countPlural=other": "{count} files"
+      }
+    }
+  ],
+  "changes_folder_total_size": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file · {size}",
+        "countPlural=other": "{count} files · {size}"
+      }
+    }
+  ],
   "changes_col_size": "Size",
   "changes_col_kind": "Kind",
   "changes_kind_moved": "Moved",
@@ -1164,14 +1443,72 @@
   "duplicates_keeps": "Stays",
   "duplicates_deletes": "Will be deleted",
   "duplicates_no_match": "No duplicate matches the search.",
-  "duplicates_selected": "{count} copies selected · frees {size}",
-  "duplicates_delete": "Delete {count} copies",
+  "duplicates_selected": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copy selected · frees {size}",
+        "countPlural=other": "{count} copies selected · frees {size}"
+      }
+    }
+  ],
+  "duplicates_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Delete {count} copy",
+        "countPlural=other": "Delete {count} copies"
+      }
+    }
+  ],
   "duplicates_too_many": "At most {max} copies at once. Clean up in parts.",
   "duplicates_confirm_title": "Delete duplicates?",
   "duplicates_confirm": "Deletes {count} copies ({size}); in each group the copy marked “Stays” is kept. A copy is only deleted while it and the one that stays are unchanged since the last sync. Until the next sync, deleted copies can be brought back on the Changes page.",
-  "duplicates_deleted": "{count} copies deleted, {size} freed. Until the next sync they can still be brought back.",
+  "duplicates_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copy deleted, {size} freed. Until the next sync it can still be brought back.",
+        "countPlural=other": "{count} copies deleted, {size} freed. Until the next sync they can still be brought back."
+      }
+    }
+  ],
   "duplicates_open_changes": "Show deleted files",
-  "duplicates_skipped": "{count} copies were left as they are",
+  "duplicates_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copy was left as it is",
+        "countPlural=other": "{count} copies were left as they are"
+      }
+    }
+  ],
   "duplicates_reason_changed": "it or the copy that stays changed since the last sync, run a sync first",
   "duplicates_reason_missing": "it or the copy that stays is no longer there",
   "duplicates_reason_size": "its size differs from the last sync",
@@ -1186,7 +1523,21 @@
   "files_summary": "{files} files · {size} protected",
   "files_search_label": "Is my file protected?",
   "files_search_placeholder": "File name or part of the path, e.g. photos/2024",
-  "files_found": "Protected: {count} files match, as of the last sync.",
+  "files_found": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Protected: {count} file matches, as of the last sync.",
+        "countPlural=other": "Protected: {count} files match, as of the last sync."
+      }
+    }
+  ],
   "files_found_more": "Protected: {count} files match, as of the last sync. The first {shown} are shown.",
   "files_not_found": "No protected file matches. A file added since the last sync is protected only after the next sync.",
   "files_open_new": "Show new files",
@@ -1209,7 +1560,7 @@
   "schedules_week_title": "Next 7 days",
   "schedules_week_times": "{count}×",
   "schedules_week_many": "{count}+×",
-  "schedules_week_hint": "A schedule that starts while another job is running is skipped.",
+  "schedules_week_hint": "Schedules due at the same time run one after the other.",
   "schedules_guard_short": "Sync guard: {limits}",
   "schedules_guard_deleted": "at most {count} deleted",
   "schedules_guard_updated": "at most {count} changed",

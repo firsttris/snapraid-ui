@@ -65,6 +65,7 @@ schedules.post("/", async (c) => {
       args: body.args || [],
       maxDeletedFiles: body.maxDeletedFiles ?? null,
       maxUpdatedFiles: body.maxUpdatedFiles ?? null,
+      catchUp: body.catchUp ?? false,
       touchBefore: body.touchBefore ?? false,
       scrubAfter: body.scrubAfter ?? null,
       enabled: body.enabled ?? true,

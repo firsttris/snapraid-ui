@@ -8,8 +8,10 @@ import { getEngine } from "../engine/engine.ts";
 import type { LogManager } from "../snapraid/log-manager.ts";
 import type { ConfigMetrics } from "./metrics.ts";
 import { getSmartHistory } from "../smart/smart-history.ts";
-import { lastStatus } from "../snapraid/status-cache.ts";
-import { getUsageHistory } from "../snapraid/usage-history.ts";
+import type { ArrayReport } from "../notifications/monthly-report.ts";
+import { loadRunHistory } from "../snapraid/run-history.ts";
+import { lastStatus, rememberStatus } from "../snapraid/status-cache.ts";
+import { getUsageHistory, recordUsage } from "../snapraid/usage-history.ts";
 
 const sources = {
   logManager: null as LogManager | null,
@@ -22,6 +24,31 @@ export const setSnapshotSources = (logManager: LogManager, schedules: () => Prom
 };
 
 export const snapshotSchedules = () => sources.schedules();
+
+/**
+ * What the monthly report needs; the status is read fresh, unless a job holds SnapRAID's lock
+ */
+export const reportSources = async (): Promise<ArrayReport[]> => {
+  const appConfig = await loadAppConfig();
+  const runs = await loadRunHistory();
+  const arrays: ArrayReport[] = [];
+  for (const config of appConfig.snapraidConfigs.filter((config) => config.enabled)) {
+    const path = resolveFromBase(config.path);
+    const fresh = getEngine().currentJob() ? null : await getEngine().readStatus(path).catch(() => null);
+    if (fresh?.exitCode === 0) {
+      rememberStatus(path, fresh.status);
+      await recordUsage(path, fresh.status);
+    }
+    arrays.push({
+      name: config.name,
+      runs: runs.filter((run) => run.configPath === path),
+      status: lastStatus(path)?.status,
+      usage: await getUsageHistory(path),
+      smart: await getSmartHistory(path),
+    });
+  }
+  return arrays;
+};
 
 const lastRunsOf = async (configPath: string) => {
   const fromEngine = await getEngine().readLastRuns(configPath).catch(() => null);

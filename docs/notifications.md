@@ -75,7 +75,7 @@ The request has the header `Content-Type: application/json` and this body:
 
 | Field | Type | Description |
 |---|---|---|
-| `event` | string | `job_failed`, `data_errors`, `schedule_skipped`, `smart_warning`, `job_succeeded`, or `test` for a test message. See [Events](#events). |
+| `event` | string | `job_failed`, `data_errors`, `schedule_skipped`, `smart_warning`, `job_succeeded`, `monthly_report`, or `test` for a test message. See [Events](#events). |
 | `severity` | string | `info`, `warning` or `error`. |
 | `title` | string | Short title, in the [message language](#general-settings). |
 | `message` | string | Plain-text body with line breaks (`\n`). |
@@ -99,6 +99,7 @@ Under *When to notify* you choose which events send a message:
 | *A scheduled job was skipped* | on | `schedule_skipped` | warning | A scheduled run did not start, see [When a schedule is skipped](scheduling.md#when-a-schedule-is-skipped). |
 | *SMART warning* | on | `smart_warning` | warning, or error if a disk is critical | A disk reports errors or is likely to fail, see [SMART warnings](#smart-warnings). |
 | *A job completed* | off | `job_succeeded` | info | A short summary after every successful run, e.g. how many files the sync added. |
+| *Monthly report* | off | `monthly_report` | info or warning | See [Monthly report](#monthly-report). |
 
 Each run sends at most one message, the most important one: *Data errors found* wins over *A job failed*, which wins over *A job completed*. For a [nightly routine](scheduling.md#the-nightly-sync-routine) (touch, sync, scrub) you get one message covering all steps, including steps that were not run.
 
@@ -113,6 +114,17 @@ Scrub: OK (41 min)
 
 Config: snapraid.conf
 ```
+
+### Monthly report
+
+On the 1st at 9:00 (or once the server is back on), a summary of the month before for every shown array:
+
+- how many syncs, scrubs, checks and fixes ran, failed or were skipped,
+- bad blocks, how much is scrubbed since the last sync and how old the oldest block is,
+- used space, how much it changed and when the array is full at that rate (from two weeks of data on),
+- SMART counters that went up, and the hottest disk.
+
+It is a *warning* when a run failed, blocks are bad or a SMART error counter went up, otherwise *info*. Unlike the other events it also tells you that everything is fine. The first report comes at the end of the first full month SnapRAID UI has seen; *Send the last 30 days now* sends one right away, with the saved settings.
 
 ### Manual jobs
 

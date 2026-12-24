@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import type { SnapRaidRunner } from "../snapraid/snapraid-runner.ts";
 import { resolveFromBase } from "../config/config.ts";
-import { getEngine } from "../engine/engine.ts";
+import { EngineBusyError, getEngine } from "../engine/engine.ts";
+import { createProtectedFiles } from "../snapraid/protected-files.ts";
 import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { changedPaths, deleteDuplicates, insideDisk, markGone, MAX_DUPLICATE_DELETIONS } from "../snapraid/duplicates.ts";
 import type { DiffReport, DuplicateDeletion } from "@shared/types.ts";
@@ -80,6 +81,28 @@ reports.get("/list", async (c) => {
     const result = await runner.runList(configPath);
     return c.json(result);
   } catch (error) {
+    return c.json({ error: String(error) }, 500);
+  }
+});
+
+const protectedFiles = createProtectedFiles();
+
+// GET /api/snapraid/protected-files - One folder of the files the last sync protected (`folder`), or
+// those whose path contains `search`
+reports.get("/protected-files", async (c) => {
+  const relativePath = c.req.query("path");
+  if (!relativePath) return c.json({ error: "Missing path parameter" }, 400);
+
+  const configPath = resolveFromBase(relativePath);
+  const search = c.req.query("search");
+  try {
+    return c.json(
+      search === undefined
+        ? await protectedFiles.folder(configPath, c.req.query("folder") ?? "")
+        : await protectedFiles.search(configPath, search),
+    );
+  } catch (error) {
+    if (error instanceof EngineBusyError) return c.json({ error: msg("server_error_snapraid_in_use"), busy: true }, 409);
     return c.json({ error: String(error) }, 500);
   }
 });

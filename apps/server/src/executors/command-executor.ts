@@ -8,6 +8,7 @@ import { runCommand } from "../system/command.ts";
 import { parseRunPos } from "../parsers/progress-parser.ts";
 import { createLogTail } from "./log-tail.ts";
 import { holdContainers } from "../system/container-pause.ts";
+import { EngineBusyError } from "../engine/engine.ts";
 
 // A running SnapRAID with its output piped
 type SnapraidProcess = Subprocess<"inherit", "pipe", "pipe">;
@@ -23,6 +24,7 @@ const state = {
   currentOutput: "",
   lastJob: null as FinishedJob | null,
   logManager: null as LogManager | null,
+  stopping: false, // The backend is about to exit, no new jobs
   onProgress: null as ((job: RunningJob, progress: JobProgress) => void) | null,
 };
 
@@ -153,19 +155,17 @@ export const executeCommand = async (
   const processId = `${command}-${Date.now()}`;
   const timestamp = new Date().toISOString();
 
+  // Taken before the first await, so of two requests at the same moment only one gets it
+  if (state.currentJob || state.stopping) throw new EngineBusyError("job");
+  state.currentJob = { command, configPath, startTime: timestamp, processId };
+  state.currentOutput = "";
+
   // Also a failure before the process runs ends up as the last job, so clients learn about it
   try {
     const logPath = state.logManager ? await prepareLogPath(command) : undefined;
     const args = buildCommandArgs(command, configPath, additionalArgs, logPath);
 
-    state.currentJob = {
-      command,
-      configPath,
-      startTime: timestamp,
-      processId,
-      logFile: logPath ? basename(logPath) : undefined,
-    };
-    state.currentOutput = "";
+    if (logPath) state.currentJob = { ...state.currentJob, logFile: basename(logPath) };
 
     const emit = (chunk: string) => {
       bufferOutput(chunk);
@@ -176,6 +176,8 @@ export const executeCommand = async (
 
     const { fullOutput, status } = await (async () => {
       try {
+        // Asked to stop before SnapRAID started, e.g. while the containers were being paused
+        if (state.abortRequested.has(processId)) return { fullOutput: "", status: { code: null } };
         const process = Bun.spawn(snapraidCommand(args), { stdin: "inherit", stdout: "pipe", stderr: "pipe" });
         state.processes.set(processId, process);
         const stopWatching = logPath && PROGRESS_COMMANDS.includes(command)
@@ -220,15 +222,22 @@ export const executeCommand = async (
  * so the job stays current until the process has actually exited.
  */
 export const abortCommand = (processId: string): boolean => {
-  const process = state.processes.get(processId);
-  if (!process) return false;
+  if (state.currentJob?.processId !== processId) return false;
 
-  process.kill("SIGINT");
+  state.processes.get(processId)?.kill("SIGINT");
   state.abortRequested.add(processId);
-  if (state.currentJob?.processId === processId) {
-    state.currentJob = { ...state.currentJob, aborting: true };
-  }
+  state.currentJob = { ...state.currentJob, aborting: true };
   return true;
+};
+
+/**
+ * Before the backend exits: start no more jobs and stop the running one, resolved once SnapRAID has
+ * saved its state and the follow-up (e.g. resuming containers) is done
+ */
+export const stopJobs = async (): Promise<void> => {
+  state.stopping = true;
+  if (state.currentJob) abortCommand(state.currentJob.processId);
+  while (state.currentJob) await new Promise((resolve) => setTimeout(resolve, 100));
 };
 
 /**

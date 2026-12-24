@@ -6,20 +6,18 @@ import {
 import type { CheckReport, SnapRaidCommand } from '@shared/types'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ArrayHealthPanel,
-  DashboardActions,
-  getArrayHealth,
-  StatusAge,
-} from '../components/ArrayHealthPanel'
+import { ArrayHealthPanel } from '../components/ArrayHealthPanel'
 import { CheckDialog } from '../components/CheckDialog'
 import { CheckViewer } from '../components/CheckViewer'
 import { ConfigBar } from '../components/ConfigBar'
 import { DisksPanel } from '../components/DisksPanel'
 import { errorMessage, useFeedback } from '../components/Feedback'
 import { ForceRetryBox } from '../components/ForceRetryBox'
+import { DashboardActions } from '../components/health/DashboardActions'
+import { StatusAge } from '../components/health/StatusAge'
 import { OutputConsole } from '../components/OutputConsole'
 import { PageLayout } from '../components/PageLayout'
+import { ProtectionChecklist } from '../components/ProtectionChecklist'
 import { ScrubDialog } from '../components/ScrubDialog'
 import { SyncPreviewDialog } from '../components/SyncPreviewDialog'
 import {
@@ -42,6 +40,7 @@ import { useAppShell } from '../hooks/useAppShell'
 import { useJob } from '../hooks/useJob'
 import { useSelectedConfig } from '../hooks/useSelectedConfig'
 import { getCheckReport, SnapRaidBusyError } from '../lib/api/snapraid'
+import { getArrayHealth } from '../lib/array-health'
 import * as m from '../paraglide/messages'
 
 export const Route = createFileRoute('/')({
@@ -149,13 +148,27 @@ function Dashboard() {
     [selectedConfig, diskPower, toast],
   )
   const { data: notificationSettings } = useNotificationSettings()
-  const smartCritical = useMemo(() => {
+  const { smartCritical, smartWatch } = useMemo(() => {
     const threshold =
       notificationSettings?.smartFailureThreshold ??
       DEFAULT_SMART_FAILURE_THRESHOLD
-    return (smartReport?.disks ?? [])
-      .filter((disk) => assessSmart(disk, threshold).level === 'critical')
-      .map((disk) => disk.name)
+    const disks = (smartReport?.disks ?? []).map((disk) => ({
+      name: disk.name,
+      ...assessSmart(disk, threshold),
+    }))
+    return {
+      smartCritical: disks
+        .filter((disk) => disk.level === 'critical')
+        .map((disk) => disk.name),
+      // A disk smartctl cannot read, e.g. behind a USB adapter, says nothing about its health
+      smartWatch: disks
+        .filter(
+          (disk) =>
+            disk.level === 'warning' &&
+            disk.reasons.some((reason) => reason.kind !== 'unreadable'),
+        )
+        .map((disk) => disk.name),
+    }
   }, [smartReport, notificationSettings])
 
   // SnapRAID 15 names them in every device command, the polled probe keeps it current
@@ -170,6 +183,14 @@ function Dashboard() {
   )
 
   const configFile = selectedConfig.replace(/^.*[/\\]/, '')
+  const ownSchedules = useMemo(
+    () =>
+      schedules?.filter(
+        (schedule) =>
+          schedule.configPath.replace(/^.*[/\\]/, '') === configFile,
+      ),
+    [schedules, configFile],
+  )
   const nextSchedule = useMemo(
     () =>
       schedules
@@ -384,7 +405,15 @@ function Dashboard() {
           onTouch={() => runCommand('touch')}
           actionsDisabled={actionsDisabled}
           smartCritical={smartCritical}
+          smartWatch={smartWatch}
           fsDegraded={fsDegraded}
+        />
+
+        <ProtectionChecklist
+          key={selectedConfig}
+          configPath={selectedConfig}
+          schedules={ownSchedules}
+          lastRuns={lastRuns}
         />
 
         {!job.isRunning && forceStop && (

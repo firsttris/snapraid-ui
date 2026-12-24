@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { createSnapRaidRunner } from "../snapraid/snapraid-runner.ts";
 import type { LogManager } from "../snapraid/log-manager.ts";
-import type { RestoreFile, SnapRaidCommand } from "@shared/types.ts";
+import { type RestoreFile, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
 import { snapraidCommand, resolveFromBase } from "../config/config.ts";
 import {diskManagementRoutes} from "./disk-management.ts";
 import { DiskRemovalError, ensureEmptyDir, finalizeDataDiskRemoval, prepareDataDiskRemoval } from "../disks/disk-removal.ts";
@@ -21,7 +21,8 @@ import { MAX_RESTORE_FILES, restoreFiles } from "../snapraid/recovery.ts";
 import { findDiskIssues } from "../disks/disk-check.ts";
 import { msg } from "@shared/i18n.ts";
 import { EngineBusyError, getEngine, type JobOutcome } from "../engine/engine.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 import { remove } from "../system/fs.ts";
 import { runCommand } from "../system/command.ts";
 import { nothingToSyncSince } from "../snapraid/diff-check.ts";
@@ -101,7 +102,7 @@ snapraid.post("/abort", (c) => {
   return c.json({ success: aborted });
 });
 
-// GET /api/snapraid/last-runs - Last sync and scrub of a config
+// GET /api/snapraid/last-runs - Last sync, scrub and fix of a config
 snapraid.get("/last-runs", async (c) => {
   const relativePath = c.req.query("path");
 
@@ -123,8 +124,10 @@ snapraid.get("/last-runs", async (c) => {
       sync: await state.logManager.findLastRun("sync", configPath, runningLog),
       scrub: await state.logManager.findLastRun("scrub", configPath, runningLog),
     };
+    // Restored something once, for the dashboard's checklist
+    const fix = await state.logManager.findLastRun("fix", configPath, runningLog);
     const nothingToSync = await nothingToSyncSince(configPath, sync?.timestamp);
-    return c.json({ sync, scrub, nothingToSync });
+    return c.json({ sync, scrub, fix, nothingToSync });
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }
@@ -219,6 +222,11 @@ const startJob = (
       }
       return outcome;
     } catch (error) {
+      // Another job got in first: nothing of this one ran, an error would end the other one in the UI
+      if (error instanceof EngineBusyError) {
+        console.warn(`${command} not started: ${error.message}`);
+        return null;
+      }
       state.broadcastFn({
         type: "error",
         command,
@@ -314,6 +322,12 @@ snapraid.post("/execute", async (c) => {
   if (!command || !relativePath) {
     return c.json({ error: "Missing command or configPath" }, 400);
   }
+  if (!SNAPRAID_COMMANDS.includes(command)) {
+    return c.json({ error: `Unknown command: ${command}` }, 400);
+  }
+  if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
+    return c.json({ error: "args must be a list of strings" }, 400);
+  }
 
   if (getEngine().currentJob()) {
     return c.json({ error: msg("server_error_job_running") }, 409);
@@ -341,13 +355,13 @@ snapraid.post("/remove-data-disk", async (c) => {
   try {
     const { config, emptyDir } = prepareDataDiskRemoval(await readFile(configPath, "utf8"), diskName);
     await ensureEmptyDir(emptyDir);
-    await writeFile(configPath, config);
+    await writeConfigFile(configPath, config);
 
     // A failed or aborted sync leaves the disk pending, the wizard can retry it
     startJob("sync", configPath, ["-E"], async ({ output }) => {
       if (output.exitCode !== 0 || output.aborted) return;
       const current = await readFile(configPath, "utf8");
-      await writeFile(configPath, finalizeDataDiskRemoval(current, diskName));
+      await writeConfigFile(configPath, finalizeDataDiskRemoval(current, diskName));
       await remove(emptyDir).catch(() => {});
     });
 

@@ -357,6 +357,7 @@ export const createMcpServer = async (deps: McpDeps): Promise<McpServer> => {
       nextRun: nextRuns.get(schedule.id)?.toISOString() ?? null,
       lastRun: schedule.lastRun ?? null,
       lastOutcome: schedule.lastOutcome ?? null,
+      catchUp: schedule.catchUp ?? false,
       touchBefore: schedule.touchBefore ?? false,
       scrubAfter: schedule.scrubAfter ?? null,
       maxDeletedFiles: schedule.maxDeletedFiles ?? null,

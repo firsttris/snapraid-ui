@@ -20,7 +20,7 @@ interface ConfigBarProps {
 export const ConfigBar = ({ children }: ConfigBarProps) => {
   const { data: config } = useConfig()
   const { selectedConfig } = useSelectedConfig()
-  const { openConfigDialog } = useAppShell()
+  const { openArrayManager } = useAppShell()
 
   const enabledConfigs = config?.snapraidConfigs.filter((c) => c.enabled) ?? []
   // On the first start config.json points to snapraid.conf in the data folder, which is
@@ -56,7 +56,7 @@ export const ConfigBar = ({ children }: ConfigBarProps) => {
           </p>
         </div>
         {allDisabled ? (
-          <Button size="lg" onClick={() => openConfigDialog('manager')}>
+          <Button size="lg" onClick={() => openArrayManager()}>
             {m.config_manager_title()}
           </Button>
         ) : (
@@ -71,7 +71,7 @@ export const ConfigBar = ({ children }: ConfigBarProps) => {
             <Button
               size="lg"
               variant="outline"
-              onClick={() => openConfigDialog('manager')}
+              onClick={() => openArrayManager()}
             >
               {m.setup_existing_button()}
             </Button>

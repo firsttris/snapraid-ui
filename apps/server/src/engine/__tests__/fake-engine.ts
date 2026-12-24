@@ -76,6 +76,7 @@ export const createFakeEngine = (options: FakeEngineOptions = {}): FakeEngine =>
     },
 
     runJob: async ({ command, configPath, args = [], onOutput, afterRun }) => {
+      if (current) throw new EngineBusyError("job");
       const processId = `${command}-${jobs.length}`;
       const timestamp = new Date().toISOString();
       jobs.push([command, ...args].join(" "));

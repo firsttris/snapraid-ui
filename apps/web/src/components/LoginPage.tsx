@@ -13,13 +13,12 @@ import {
   User,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
+import { type LoginResult, login } from '../lib/api/auth'
 import {
-  type LoginResult,
-  login,
   loginWithPasskey,
   passkeyCancelled,
   passkeysSupported,
-} from '../lib/api/auth'
+} from '../lib/api/passkeys'
 import { cn } from '../lib/utils'
 import * as m from '../paraglide/messages'
 import { getLocale, locales, setLocale } from '../paraglide/runtime'

@@ -4,7 +4,8 @@ import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { resolveFromBase } from "../config/config.ts";
 import { editSmartIgnore, isSmartIgnoreAttribute, SMART_IGNORE_MAX, SmartIgnoreFullError } from "../smart/smart-ignore.ts";
 import { msg } from "@shared/i18n.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeConfigFile } from "../config/config-file.ts";
 
 const configOperations = new Hono();
 
@@ -59,7 +60,7 @@ configOperations.post("/add-exclude", async (c) => {
     ];
 
     // Write back to file
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
@@ -88,7 +89,7 @@ configOperations.post("/remove-exclude", async (c) => {
     const updatedLines = lines.filter(line => line.trim() !== `exclude ${pattern}`);
 
     // Write back to file
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
@@ -149,7 +150,7 @@ configOperations.post("/set-pool", async (c) => {
     }
 
     // Write back to file
-    await writeFile(configPath, filteredLines.join("\n"));
+    await writeConfigFile(configPath, filteredLines.join("\n"));
 
     // Parse and return updated config
     const parsed = await parseSnapRaidConfig(configPath);
@@ -193,7 +194,7 @@ configOperations.post("/add-content", async (c) => {
 
     const insertIndex = insertIndexAfter(lines, [CONTENT_LINE, PARITY_LINE]);
     lines.splice(insertIndex, 0, `content ${value}`);
-    await writeFile(configPath, lines.join("\n"));
+    await writeConfigFile(configPath, lines.join("\n"));
 
     const parsed = await parseSnapRaidConfig(configPath);
     return c.json({ success: true, config: parsed });
@@ -215,7 +216,7 @@ configOperations.post("/remove-content", async (c) => {
   try {
     const lines = (await readFile(configPath, "utf8")).split("\n");
     const updatedLines = lines.filter((line) => line.trim() !== `content ${contentPath}`);
-    await writeFile(configPath, updatedLines.join("\n"));
+    await writeConfigFile(configPath, updatedLines.join("\n"));
 
     const parsed = await parseSnapRaidConfig(configPath);
     return c.json({ success: true, config: parsed });
@@ -257,7 +258,7 @@ configOperations.post("/set-option", async (c) => {
       lines.splice(insertIndex, 0, `${option} ${value}`);
     }
 
-    await writeFile(configPath, lines.join("\n"));
+    await writeConfigFile(configPath, lines.join("\n"));
 
     const parsed = await parseSnapRaidConfig(configPath);
     return c.json({ success: true, config: parsed });
@@ -294,7 +295,7 @@ configOperations.post("/smartignore", async (c) => {
     }
 
     const lines = (await readFile(configPath, "utf8")).split("\n");
-    await writeFile(configPath, editSmartIgnore(lines, disk, attribute, ignore).join("\n"));
+    await writeConfigFile(configPath, editSmartIgnore(lines, disk, attribute, ignore).join("\n"));
 
     const parsed = await parseSnapRaidConfig(configPath);
     return c.json({ success: true, config: parsed });

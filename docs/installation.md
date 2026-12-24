@@ -39,6 +39,7 @@ services:
     image: tristanteu/snapraid-ui:latest
     container_name: snapraid-ui
     restart: unless-stopped
+    stop_grace_period: 2m
     ports:
       - "3000:80"
     volumes:
@@ -71,6 +72,7 @@ The same setup as a single command:
 
 ```bash
 docker run -d --name snapraid-ui \
+  --stop-timeout 120 \
   --restart unless-stopped \
   --privileged \
   -p 3000:80 \

@@ -68,6 +68,16 @@ export const engineContract = (name: string, setup: () => Promise<ContractSetup>
           expect(current?.command).toEqual("scrub");
         });
 
+        await step("of two jobs at the same moment only one runs", async () => {
+          const [first, second] = await Promise.allSettled([
+            engine.runJob({ command: "diff", configPath }),
+            engine.runJob({ command: "diff", configPath }),
+          ]);
+          expect(first.status).toEqual("fulfilled");
+          expect(second.status === "rejected" && second.reason).toBeInstanceOf(EngineBusyError);
+          expect(engine.currentJob()).toEqual(null);
+        });
+
         await step("output goes to onOutput", async () => {
           const chunks: string[] = [];
           await engine.runJob({ command: "diff", configPath, onOutput: (chunk) => chunks.push(chunk) });

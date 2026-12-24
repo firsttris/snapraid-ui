@@ -1,14 +1,6 @@
 import type { SnapRaidCommand } from '@shared/types'
 import { useNavigate } from '@tanstack/react-router'
-import {
-  ArchiveRestore,
-  Check,
-  Layers,
-  Monitor,
-  Moon,
-  Settings2,
-  Sun,
-} from 'lucide-react'
+import { Check, Layers, Monitor, Moon, Settings2, Sun } from 'lucide-react'
 import { useConfig } from '../hooks/queries'
 import { useAppShell } from '../hooks/useAppShell'
 import { useJob } from '../hooks/useJob'
@@ -18,7 +10,7 @@ import {
   getCommandIcon,
   getCommandLabel,
 } from '../lib/commands'
-import { ARRAY_NAV_ITEM, FILE_NAV_ITEMS, NAV_ITEMS } from '../lib/nav'
+import { PAGES } from '../lib/nav'
 import { useTheme } from '../lib/theme'
 import * as m from '../paraglide/messages'
 import {
@@ -38,7 +30,7 @@ const PALETTE_COMMANDS: SnapRaidCommand[] = ['sync', 'scrub', 'check', 'touch']
  * Ctrl/Cmd+K: run SnapRAID commands, jump to pages, switch configs and settings
  */
 export const CommandPalette = () => {
-  const { paletteOpen, setPaletteOpen, requestCommand, openConfigDialog } =
+  const { paletteOpen, setPaletteOpen, requestCommand, openArrayManager } =
     useAppShell()
   const navigate = useNavigate()
   const job = useJob()
@@ -98,19 +90,17 @@ export const CommandPalette = () => {
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading={m.palette_group_navigation()}>
-          {[...NAV_ITEMS, ...FILE_NAV_ITEMS, ARRAY_NAV_ITEM].map(
-            ({ to, label, icon: Icon, keywords }) => (
-              <CommandItem
-                key={to}
-                // status, diff, list, dup and fix have their own pages
-                value={`nav ${label()} ${keywords?.() ?? ''}`}
-                onSelect={() => run(() => navigate({ to }))}
-              >
-                <Icon />
-                {label()}
-              </CommandItem>
-            ),
-          )}
+          {PAGES.map(({ to, label, icon: Icon, keywords }) => (
+            <CommandItem
+              key={to}
+              // status, diff, list, dup and fix have their own pages
+              value={`nav ${label()} ${keywords?.() ?? ''}`}
+              onSelect={() => run(() => navigate({ to }))}
+            >
+              <Icon />
+              {label()}
+            </CommandItem>
+          ))}
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading={m.palette_group_configs()}>
@@ -127,17 +117,10 @@ export const CommandPalette = () => {
           ))}
           <CommandItem
             value="config manage"
-            onSelect={() => run(() => openConfigDialog('manager'))}
+            onSelect={() => run(() => openArrayManager())}
           >
             <Layers />
             {m.config_manager_title()}
-          </CommandItem>
-          <CommandItem
-            value="backup"
-            onSelect={() => run(() => openConfigDialog('backup'))}
-          >
-            <ArchiveRestore />
-            {m.backup_title()}
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />

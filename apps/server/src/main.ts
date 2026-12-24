@@ -1,11 +1,16 @@
+import { startMonthlyReport } from "./notifications/monthly-report.ts";
+import { sendReport } from "./notifications/send-report.ts";
+import { loadNotificationSettings } from "./notifications/notifications.ts";
+import { recordRun } from "./snapraid/run-history.ts";
 import type { Server } from "bun";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { loadAppConfig } from "./config/config-parser.ts";
 import { broadcast, closeAllClients, handleWebSocketUpgrade, websocket } from "./http/websocket.ts";
 import { setBroadcast, setSnapraidLogManager } from "./routes/snapraid.ts";
-import { activeEngine, type SnapRaidEngine, setEngine, wrapJobs } from "./engine/engine.ts";
+import { activeEngine, type SnapRaidEngine, setEngine, wrapJobs, EngineBusyError } from "./engine/engine.ts";
 import { createCliEngine } from "./engine/cli-engine.ts";
+import { stopJobs } from "./executors/command-executor.ts";
 import { buildEngine, loadEngineSettings } from "./engine/engine-settings.ts";
 import { engineRoutes, setEngineApplier } from "./routes/engine.ts";
 import { createLogManager } from "./snapraid/log-manager.ts";
@@ -34,6 +39,7 @@ import { withRememberedDiffs } from "./snapraid/diff-check.ts";
 import { createAuth, disabledAuthRoutes, loadSessionSecret, readAuthEnv } from "./auth/auth.ts";
 import { loadCredentials } from "./auth/credentials.ts";
 import { APP_VERSION } from "./system/version.ts";
+import { isOwnOrigin, requestGuard } from "./http/request-guard.ts";
 import { type FetchHandler, isBackendPath, loadFrontend } from "./http/frontend.ts";
 
 // The env of each request is the Bun server that received it (Bun.serve passes it to fetch)
@@ -51,6 +57,9 @@ app.use("*", cors({
   },
   credentials: true,
 }));
+
+// Other websites may not act on the backend, whether the login is on or not
+app.use("/api/*", requestGuard);
 
 // Login, enabled by SNAPRAID_UI_USERNAME and SNAPRAID_UI_PASSWORD
 const authEnv = readAuthEnv();
@@ -73,6 +82,8 @@ if (authEnv) {
 
 // WebSocket endpoint (must be handled before Hono routes)
 app.get("/ws", (c) => {
+  // CORS does not cover WebSockets, any page could read the output of the jobs
+  if (!isOwnOrigin(c)) return c.json({ error: "Cross-origin request refused" }, 403);
   return handleWebSocketUpgrade(c.req.raw, c.env);
 });
 
@@ -118,17 +129,33 @@ const main = async (): Promise<void> => {
   setBroadcast(broadcast);
 
   // Inject log manager into routes
-  setLogManager(logManager, config);
+  setLogManager(logManager);
 
   // The SnapRAID CLI runs the jobs and reads the array, or snapraid-daemon for the config it serves
   const cli = createCliEngine(logManager);
   setSnapraidLogManager(logManager);
+  const rotateLogs = async () => {
+    const { logs } = await loadAppConfig();
+    await logManager.rotateLogs(logs.maxFiles, logs.maxAge);
+  };
+  const withRunHistory = (next: SnapRaidEngine): SnapRaidEngine =>
+    wrapJobs(next, async (request, run) => {
+      const { command, configPath } = request;
+      const outcome = await run(request).catch(async (error) => {
+        // A job that never started because another one runs is no failed run
+        if (!(error instanceof EngineBusyError)) await recordRun({ command, configPath, result: "error" });
+        throw error;
+      });
+      await recordRun({ command, configPath, result: outcome.report.result });
+      await rotateLogs().catch((error) => console.error("Failed to delete old logs:", error));
+      return outcome;
+    });
   const applyEngine = (next: SnapRaidEngine) => {
     // Progress comes from the job's log or the daemon's task, not its output, so it is sent on its own
     next.onProgress((job, progress) =>
       broadcast({ type: "progress", command: job.command, processId: job.processId, progress })
     );
-    setEngine(withRememberedDiffs(withRestoredOwnership(next)));
+    setEngine(withRunHistory(withRememberedDiffs(withRestoredOwnership(next))));
   };
   const engineSettings = await loadEngineSettings();
   applyEngine(buildEngine(engineSettings, cli));
@@ -163,6 +190,10 @@ const main = async (): Promise<void> => {
         throw error;
       }
     }),
+    {
+      onSkipped: ({ command, configPath }) =>
+        void recordRun({ command, configPath: resolveFromBase(configPath), result: "skipped" }),
+    },
   );
   
   // Set output callback for scheduled jobs
@@ -214,10 +245,27 @@ const main = async (): Promise<void> => {
   spindown.start();
 
   // Perform initial log rotation
-  await logManager.rotateLogs(
-    config.logs.maxFiles,
-    config.logs.maxAge
-  );
+  await rotateLogs();
+
+  startMonthlyReport(async (from, to) => {
+    if ((await loadNotificationSettings()).events.monthly_report) await sendReport(from, to);
+  });
+
+  // docker stop, systemctl stop or Ctrl+C: SnapRAID stops at the next block and saves its state, like
+  // the abort button. A task of snapraid-daemon goes on, it does not belong to this process.
+  let exiting = false;
+  const exit = async () => {
+    if (exiting) process.exit(1); // Asked twice, don't wait
+    exiting = true;
+    const scheduled = scheduler.stopAll();
+    if (cli.currentJob()) console.log("Stopping the running job before exiting...");
+    await stopJobs();
+    // Its outcome and notification; not forever, a daemon's task may keep a schedule running
+    await Promise.race([scheduled, new Promise((resolve) => setTimeout(resolve, 5000))]);
+    process.exit(0);
+  };
+  process.on("SIGTERM", exit);
+  process.on("SIGINT", exit);
 
   frontend = await loadFrontend();
   if (!frontend) console.log("🖥️  Frontend not built, serving the API only (development: the Vite dev server)");

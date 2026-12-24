@@ -1,0 +1,11 @@
+// All queries and mutations of the API, one file per area
+export * from './arrays'
+export * from './disks'
+export * from './jobs'
+export * from './keys'
+export * from './logs'
+export * from './schedules'
+export * from './session'
+export * from './settings'
+export * from './smart'
+export * from './status'

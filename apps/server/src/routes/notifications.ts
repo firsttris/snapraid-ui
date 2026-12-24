@@ -9,6 +9,7 @@ import {
   saveNotificationSettings,
   validateNotificationSettings,
 } from "../notifications/notifications.ts";
+import { sendReport } from "../notifications/send-report.ts";
 import { msg } from "@shared/i18n.ts";
 
 const notifications = new Hono();
@@ -64,6 +65,20 @@ notifications.post("/heartbeat", async (c) => {
     return c.json({ ok: true });
   } catch (error) {
     return c.json({ ok: false, error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+// POST /api/notifications/report - Send the report of the last 30 days now, with the saved settings
+notifications.post("/report", async (c) => {
+  const settings = await loadNotificationSettings();
+  if (!CHANNELS.some((channel) => settings[channel].enabled)) {
+    return c.json({ error: msg("server_error_no_channel") }, 400);
+  }
+  const to = new Date();
+  try {
+    return c.json(await sendReport(new Date(to.getTime() - 30 * 24 * 60 * 60_000), to));
+  } catch (error) {
+    return c.json({ error: String(error) }, 500);
   }
 });
 

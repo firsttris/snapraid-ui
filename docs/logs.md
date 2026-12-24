@@ -99,16 +99,16 @@ The result of a run is read from the end of its log:
 
 ## Retention and cleanup
 
-Old logs are deleted according to two limits, set in `config.json` in the data directory (see [Configuration](configuration.md)):
+Old logs are deleted according to two limits, set with *Retention* on the *Logs* page (or in `config.json`, see [Configuration](configuration.md)):
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `logs.maxFiles` | `100` | Keep at most this many logs (the newest ones) |
 | `logs.maxAge` | `30` | Delete logs older than this many days |
 
-A log is deleted when it is beyond either limit. `0` turns a limit off.
+A log is deleted when it is beyond either limit. `0` or an empty field turns a limit off. The last sync, scrub, check and fix of each array always stay, as the dashboard and the check report read them.
 
-The limits are applied **when the backend starts** and when you click **Clean Old** on the *Logs* page. Clean Old asks for confirmation and then reports how many logs were deleted, or that none were past their retention.
+The limits are applied **after every job, when the backend starts** and when you click **Clean Old** on the *Logs* page. Clean Old asks for confirmation and then reports how many logs were deleted, or that none were past their retention.
 
 To delete a single log, use the trash icon next to it in the list (shown on hover) or *Delete* in the log view. The log of a running job can't be deleted.
 

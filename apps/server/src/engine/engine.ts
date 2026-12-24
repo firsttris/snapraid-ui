@@ -51,8 +51,8 @@ export interface SnapRaidEngine {
   readonly kind: "cli" | "daemon";
 
   /**
-   * Run a job; one at a time, the caller checks `currentJob()` first.
-   * Rejects only when the job could not be started at all.
+   * Run a job; one at a time, it is the current one as soon as this returns.
+   * Rejects only when the job could not be started at all: with EngineBusyError when another runs.
    */
   runJob(request: JobRequest): Promise<JobOutcome>;
   /** Ask the running job to stop; false when there is no such job */

@@ -69,6 +69,11 @@ const EVENTS: Array<{
     label: m.notifications_event_job_succeeded,
     description: m.notifications_event_job_succeeded_desc,
   },
+  {
+    id: 'monthly_report',
+    label: m.notifications_event_monthly_report,
+    description: m.notifications_event_monthly_report_desc,
+  },
 ]
 
 const SMTP_PORTS: Record<NotificationSettings['email']['security'], number> = {
@@ -134,7 +139,7 @@ function NotificationForm({ initial }: { initial: NotificationSettings }) {
   const [settings, setSettings] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [testing, setTesting] = useState<
-    NotificationChannel | 'heartbeat' | null
+    NotificationChannel | 'heartbeat' | 'report' | null
   >(null)
 
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved)
@@ -183,6 +188,20 @@ function NotificationForm({ initial }: { initial: NotificationSettings }) {
       if (result.ok) toast.success(m.notifications_heartbeat_sent())
       else
         toast.error(m.notifications_test_failed({ error: result.error ?? '' }))
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setTesting(null)
+    }
+  }
+
+  const handleReport = async () => {
+    setTesting('report')
+    try {
+      const failed = (await notificationsApi.report()).find((r) => !r.ok)
+      if (failed)
+        toast.error(m.notifications_test_failed({ error: failed.error ?? '' }))
+      else toast.success(m.notifications_report_sent())
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -557,6 +576,25 @@ function NotificationForm({ initial }: { initial: NotificationSettings }) {
                         {m.schedules()}
                       </Link>
                     </p>
+                  </div>
+                )}
+              {event.id === 'monthly_report' &&
+                settings.events.monthly_report && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleReport}
+                      disabled={testing !== null || dirty}
+                    >
+                      <Send />
+                      {m.notifications_report_now()}
+                    </Button>
+                    {dirty && (
+                      <span className={hintClass}>
+                        {m.notifications_report_save_first()}
+                      </span>
+                    )}
                   </div>
                 )}
             </EventRow>

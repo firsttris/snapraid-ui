@@ -11,7 +11,7 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 /**
  * Format a unix timestamp in local time like the `list` text output ("2025/12/01", "07:54")
  */
-const formatMtime = (mtimeSec: number): { date: string, time: string } => {
+export const formatMtime = (mtimeSec: number): { date: string, time: string } => {
   const d = new Date(mtimeSec * 1000);
   return {
     date: `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`,

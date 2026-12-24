@@ -45,6 +45,8 @@ The container runs a single process, the backend (in `/app/apps/server`), under 
 bun src/main.ts
 ```
 
+On `SIGTERM` it starts no more jobs, stops a running SnapRAID like the abort button does (`SIGINT`: it stops at the next block and saves its state), resumes paused containers and exits. Docker waits only 10 seconds by default, so the examples set `stop_grace_period: 2m` (`--stop-timeout 120`).
+
 It listens on port 80 (`PORT=80`) and answers `/api` and `/ws` itself. Every other path goes to the frontend: Nitro builds the server-side rendering and the static files (`apps/web/.output/`) with its `standard` preset into one fetch handler, which `apps/server/src/http/frontend.ts` loads from `apps/web/.output/server/index.mjs`.
 
 ```mermaid
@@ -92,6 +94,7 @@ Module map. `main.ts`, `bin.ts` and `bin-cli.ts` sit in `src/`, every other modu
 | `auth/passkeys.ts` | WebAuthn registration and login (`@simplewebauthn/server`): relying party from the Origin, one-time challenges |
 | `config/config.ts` | `SNAPRAID_BASE_PATH`, `SNAPRAID_BIN`, `SNAPRAID_EXTRA_ARGS`; `resolveFromBase()` (relative paths resolve against the data directory, absolute ones stay as they are); `snapraidCommand()` |
 | `config/config-parser.ts` | Parses `snapraid.conf` (parity levels incl. split parity, content, data, exclude, pool, `autosave`, `blocksize`); loads and saves `config.json` |
+| `config/config-file.ts`, `config/config-versions.ts` | Writes a `snapraid.conf` in one step and keeps the version before, the last 20 per file |
 | `config/backup.ts` | Export and restore of settings, histories and SnapRAID configs |
 | `config/maintenance-settings.ts` | Docker pause and spindown settings |
 | `disks/parity-usage.ts` | Size and free space of data and parity disks |
@@ -104,15 +107,18 @@ Module map. `main.ts`, `bin.ts` and `bin-cli.ts` sit in `src/`, every other modu
 | `http/websocket.ts` | WebSocket client set, `broadcast()`, replay of the running job on connect |
 | `notifications/notifications.ts` | Notification settings, secret masking, delivery via SMTP ([Nodemailer](https://nodemailer.com/)), ntfy and webhook |
 | `notifications/notification-events.ts` | Builds notifications for runs, skipped schedules and SMART changes, in the configured language |
+| `notifications/monthly-report.ts`, `notifications/send-report.ts` | The monthly report: when it is due, its text, sending it |
 | `parsers/*` | Parsers for SnapRAID's structured log: `status`, `diff`, `check`, `list`, `dup`, `smart`, `probe`, `devices`, progress (`run:pos`) |
-| `schedule/scheduler.ts` | Cron schedules (via [Croner](https://github.com/hexagon/croner)), multi-step sync routine, sync guard, skip logic |
+| `schedule/scheduler.ts` | Cron schedules (via [Croner](https://github.com/hexagon/croner)), multi-step sync routine, sync guard, skip logic, missed runs |
 | `smart/smart-baseline.ts`, `smart/smart-history.ts` | CRC error baseline per disk; daily SMART history |
 | `smart/smart-selftest.ts` | SMART self-tests through `smartctl -j` (ATA and NVMe): start, stop, status and log per disk; keeps the spindown away from disks with a running test |
 | `snapraid/snapraid-runner.ts` | Reports only the CLI gives (`devices`, `list`, `dup`) |
 | `snapraid/run-report.ts` | Summarizes a finished run (result, duration, error counts, sync changes) from its log |
 | `snapraid/log-manager.ts` | Log file naming, listing, outcome detection, last run per config, rotation, deletion |
 | `snapraid/usage-history.ts` | Daily array usage history |
+| `snapraid/run-history.ts` | Which jobs ran and how they ended, for the monthly report |
 | `snapraid/recovery.ts`, `snapraid/restore-ownership.ts` | Restoring files from parity, one `fix` per disk; after every `fix`, files it recreated (from its log) and the folders made for them take the owner and permissions of their folder |
+| `snapraid/protected-files.ts` | The protected files by folder and search, from one `list` kept in memory while someone looks at it |
 | `snapraid/duplicates.ts` | Deleting duplicates safely: a copy goes only while it and the copy that stays are as at the last sync (not in the diff, the size `dup` reported); marks copies no longer on their disk |
 | `system/docker.ts`, `system/container-pause.ts` | Docker Engine API over the unix socket; pausing containers for the duration of jobs, resuming leftovers after a restart |
 | `system/demo.ts` | The demo sandbox (`SNAPRAID_DEMO=1`): fake `smart`, `probe` and device output, demo disk sizes in `status` and the disk usage, a Docker API with demo containers |
@@ -319,6 +325,7 @@ Most endpoints that work on a SnapRAID config take its path: as the `path` query
 |---|---|---|---|
 | GET | `/api/filesystem/browse` | List a directory (for the file and directory pickers) | Query `path` (default: data directory), `filter` = `conf` (directories and `.conf` files, default) or `directories`. Returns `{path, entries: [{name, isDirectory, path}]}` |
 | GET | `/api/filesystem/read` | Read a text file | Query `path`. Returns `{content}` |
+| GET | `/api/filesystem/versions` | Earlier versions of a SnapRAID config | Query `path`. Returns `ConfigVersion[]`, newest first |
 | POST | `/api/filesystem/write` | Write a text file (used by the config text editor) | Body `{path, content}` |
 
 ### Jobs
@@ -338,9 +345,10 @@ Most endpoints that work on a SnapRAID config take its path: as the `path` query
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
 | GET | `/api/snapraid/status` | Run `snapraid status` and parse it; also records the daily usage point | Query `path`. Returns `{status: SnapRaidStatus, timestamp, exitCode}`. `409` with `busy: true` while a job runs or another process holds SnapRAID's lock. Without `path`: the parsed last status from the in-memory history |
-| GET | `/api/snapraid/last-runs` | Last sync and scrub of a config, from the logs | Query `path`. Returns `{sync: LastRun \| null, scrub: LastRun \| null}` |
+| GET | `/api/snapraid/last-runs` | Last sync, scrub and fix of a config, from the logs | Query `path`. Returns `LastRuns` |
 | GET | `/api/snapraid/diff` | Run `snapraid diff` (sync preview, Changes page) | Query `path`. Returns `DiffReport` with file list and counts; new and changed files carry their `size` (up to 50,000 of them) |
 | GET | `/api/snapraid/list` | Run `snapraid list` | Query `path`. Returns `ListReport` |
+| GET | `/api/snapraid/protected-files` | A folder of the protected files, or a search in them | Query `path` and `folder` (empty: the top) or `search`. Returns `ProtectedFolder` or `ProtectedSearch`, 200 files at most. The list stays in memory for 10 minutes and is read again after a sync |
 | GET | `/api/snapraid/dup` | Duplicate files from the content file's hashes | Query `path`. Returns `DupReport`; a copy or original no longer on its disk is marked `gone` / `originalGone` |
 | POST | `/api/snapraid/duplicates/delete` | Delete duplicates, each only while it and the copy that stays are unchanged since the last sync | Body `{configPath, files: [{disk, path, keepDisk, keepPath, size}]}`, at most 5000. Runs `diff` first; returns `{deleted, skipped: [{disk, path, reason}]}` with `reason` `changed_since_sync`, `missing`, `size_differs`, `kept_copy_deleted`, `outside_disk`, `unknown_disk` or `failed`. `409` if a job is running |
 | GET | `/api/snapraid/devices` | Run `snapraid devices` | Query `path`. Returns `DevicesReport` |
@@ -398,6 +406,7 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 | GET | `/api/logs/:filename` | Content of a log file | Returns `text/plain`; `404` if missing |
 | DELETE | `/api/logs/:filename` | Delete a log file | |
 | POST | `/api/logs/rotate` | Apply the retention from `config.json` now | Returns `{success, deleted}` |
+| PUT | `/api/logs/retention` | Change the retention | Body `{maxFiles, maxAge}`, `0` for no limit |
 
 ### Schedules
 
@@ -419,6 +428,7 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 | GET | `/api/notifications` | Notification settings with the SMTP password and ntfy token masked | `NotificationSettings` |
 | PUT | `/api/notifications` | Save settings; a masked secret keeps the stored value | Body: `NotificationSettings`. `400` if invalid |
 | POST | `/api/notifications/test` | Send a test message with the given, possibly unsaved settings | Body `{settings, channel?}` with `channel` = `email`, `ntfy` or `webhook` (default: all enabled channels). Returns `NotificationTestResult[]` |
+| POST | `/api/notifications/report` | Send the report of the last 30 days, with the saved settings | Returns the result per channel |
 | POST | `/api/notifications/heartbeat` | Ping the heartbeat URL of the given, possibly unsaved settings | Body `{settings}`. Returns `{ok, error?}` |
 
 ### Automation

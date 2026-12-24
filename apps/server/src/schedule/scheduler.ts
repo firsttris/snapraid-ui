@@ -62,8 +62,9 @@ const mergeScheduleUpdates = (
     updatedAt: new Date().toISOString(),
   };
 
-  if (updates.cronExpression) {
-    const nextRun = validateCronExpression(updates.cronExpression);
+  // Switched on again it starts from now, the runs while it was off were not missed
+  if (updates.cronExpression || (updates.enabled && !existing.enabled)) {
+    const nextRun = validateCronExpression(merged.cronExpression);
     merged.nextRun = nextRun?.toISOString();
   }
 
@@ -87,17 +88,56 @@ const saveSchedulesToFile = async (path: string, schedules: Schedule[]): Promise
   await writeTextFileAtomic(path, JSON.stringify(config, null, 2));
 };
 
-// Apply changes to one schedule; reloads first, it may have been edited while a job ran
+// Changes go one after the other: two at the same moment would both start from the same file, and
+// the later one would drop what the first one wrote
+let changes: Promise<unknown> = Promise.resolve();
+
+const changeSchedules = <T>(
+  path: string,
+  change: (schedules: Schedule[]) => { schedules: Schedule[]; result: T },
+): Promise<T> => {
+  const run = changes.then(async () => {
+    const { schedules, result } = change(await loadSchedulesFromFile(path));
+    await saveSchedulesToFile(path, schedules);
+    return result;
+  });
+  changes = run.catch(() => {});
+  return run;
+};
+
+// Apply changes to one schedule; it may have been edited while a job ran
 const updateStoredSchedule = async (
   configPath: string,
   scheduleId: string,
   updates: Partial<Schedule>
 ): Promise<void> => {
-  const schedules = await loadSchedulesFromFile(configPath);
-  await saveSchedulesToFile(
-    configPath,
-    schedules.map((s) => (s.id === scheduleId ? { ...s, ...updates } : s))
-  );
+  await changeSchedules(configPath, (schedules) => ({
+    schedules: schedules.map((s) => (s.id === scheduleId ? { ...s, ...updates } : s)),
+    result: undefined,
+  }));
+};
+
+// A schedule that is due while a job runs waits for it, but not into the next day
+const MAX_WAIT_MS = 6 * 60 * 60_000;
+const WAIT_POLL_MS = 2000;
+
+export interface RunOptions {
+  manual?: boolean;           // "Run now", which runs even when the next timed run is to be skipped
+  maxWaitMs?: number;
+  pollMs?: number;
+  isStopped?: () => boolean;  // The backend is about to exit
+  onSkipped?: (schedule: Schedule) => void; // A guard stopped the run
+}
+
+/**
+ * Waits until no job runs; false when that took too long or the backend stops
+ */
+const waitUntilIdle = async (engine: SnapRaidEngine, until: number, options: RunOptions): Promise<boolean> => {
+  while (engine.currentJob()) {
+    if (options.isStopped?.() || Date.now() >= until) return false;
+    await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? WAIT_POLL_MS));
+  }
+  return true;
 };
 
 const skipped = (skip: Omit<ScheduleOutcome, "timestamp" | "result">): ScheduleOutcome => ({
@@ -182,18 +222,23 @@ export const combineResults = (results: RunResult[]): RunResult =>
   results.find((result) => !isSuccessful(result)) ??
     (results.includes("warning") ? "warning" : "ok");
 
-// Execute scheduled command; exported for tests, the cron jobs call it.
-// `manual` is "Run now", which runs even when the next timed run is to be skipped.
+// Execute scheduled command; exported for tests, the scheduler calls it one after the other
 export const executeScheduledCommand = async (
   configPath: string,
   engine: SnapRaidEngine,
   onOutput: ((scheduleId: string, chunk: string) => void) | undefined,
   scheduleId: string,
-  { manual = false }: { manual?: boolean } = {},
+  options: RunOptions = {},
 ): Promise<void> => {
+  const { manual = false, isStopped = () => false } = options;
+  const waitUntil = Date.now() + (options.maxWaitMs ?? MAX_WAIT_MS);
+  let idle = await waitUntilIdle(engine, waitUntil, options);
+  if (isStopped()) return;
+
+  // Read after the wait, it may have been edited, disabled or deleted meanwhile
   const schedules = await loadSchedulesFromFile(configPath);
   const schedule = schedules.find((s) => s.id === scheduleId);
-  if (!schedule) return;
+  if (!schedule || (!schedule.enabled && !manual)) return;
 
   const nextRun = activeJobs.get(scheduleId)?.nextRun()?.toISOString();
   const snapraidConfigPath = resolveFromBase(schedule.configPath);
@@ -209,15 +254,24 @@ export const executeScheduledCommand = async (
     return;
   }
 
-  const skip = engine.currentJob()
-    ? skipped({ skipReason: "job_running" })
-    : await isReplacementInProgress(schedule.configPath)
-    ? skipped({ skipReason: "recovery_in_progress" })
-    : await checkDisksGuard(engine, schedule, snapraidConfigPath) ??
-      await checkSyncGuard(engine, schedule, snapraidConfigPath);
+  const check = async (): Promise<ScheduleOutcome | null> =>
+    await isReplacementInProgress(schedule.configPath)
+      ? skipped({ skipReason: "recovery_in_progress" })
+      : await checkDisksGuard(engine, schedule, snapraidConfigPath) ??
+        await checkSyncGuard(engine, schedule, snapraidConfigPath);
+
+  let skip = idle ? await check() : null;
+  // A job started by hand during the checks: wait for it and check again, the array has changed
+  while (idle && engine.currentJob()) {
+    idle = await waitUntilIdle(engine, waitUntil, options);
+    if (idle) skip = await check();
+  }
+  if (isStopped()) return;
+  if (!idle) skip = skipped({ skipReason: "job_running" });
   if (skip) {
     console.warn(`Scheduled job skipped: ${schedule.name} (${skip.skipReason})`);
     await updateStoredSchedule(configPath, scheduleId, { nextRun, lastOutcome: skip });
+    options.onSkipped?.(schedule);
     await notifySkipped(schedule.name, snapraidConfigPath, skip);
     return;
   }
@@ -237,6 +291,7 @@ export const executeScheduledCommand = async (
   );
   try {
     for (const step of steps) {
+      if (isStopped()) break;
       // A manual job may have started between two steps, SnapRAID would refuse to run next to it
       if (reports.length > 0 && engine.currentJob()) {
         reports.push(failedReport(step.command, "Another job started before this step"));
@@ -266,6 +321,8 @@ export const executeScheduledCommand = async (
     await releaseContainers();
   }
 
+  if (reports.length === 0) return; // Stopped before the first step
+
   const error = reports.find((report) => report.error)?.error;
   const outcome: ScheduleOutcome = {
     timestamp: new Date().toISOString(),
@@ -282,20 +339,39 @@ export const executeScheduledCommand = async (
   await heartbeatAfterRun(reports, notRun);
 };
 
+// Time for the disks to be mounted and the other containers to start
+const CATCH_UP_DELAY_MS = 5 * 60_000;
+// Due again this soon, the regular run is enough
+const CATCH_UP_MARGIN_MS = 60 * 60_000;
+
+const nextRunOf = (schedule: Schedule): string | undefined => {
+  try {
+    return new Cron(schedule.cronExpression).nextRun()?.toISOString();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether a run was due while the backend was off and should be made up for. The stored next run is
+ * moved on by each run, so it only lies in the past when that run never came.
+ */
+export const isMissed = (schedule: Schedule, now = Date.now()): boolean => {
+  if (!schedule.enabled || !schedule.catchUp || !schedule.nextRun) return false;
+  const due = Date.parse(schedule.nextRun);
+  // Edited after it was due, by a version that did not move it on
+  if (due >= now || due < Date.parse(schedule.updatedAt)) return false;
+  const next = nextRunOf(schedule);
+  return !next || Date.parse(next) - now > CATCH_UP_MARGIN_MS;
+};
+
 // Start cron job for schedule
-const startCronJob = (
-  configPath: string,
-  engine: SnapRaidEngine,
-  onOutput: ((scheduleId: string, chunk: string) => void) | undefined,
-  schedule: Schedule
-): void => {
+const startCronJob = (schedule: Schedule, run: () => void): void => {
   // Stop existing job if any
   stopCronJob(schedule.id);
 
   try {
-    const job = new Cron(schedule.cronExpression, () =>
-      executeScheduledCommand(configPath, engine, onOutput, schedule.id)
-    );
+    const job = new Cron(schedule.cronExpression, run);
 
     activeJobs.set(schedule.id, job);
   } catch (error) {
@@ -319,8 +395,43 @@ const stopAllJobs = (): void => {
 };
 
 // Public API factory
-export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
+export const createScheduler = (
+  configPath: string,
+  engine: SnapRaidEngine,
+  { catchUpDelayMs = CATCH_UP_DELAY_MS, onSkipped }: { catchUpDelayMs?: number } & Pick<RunOptions, "onSkipped"> = {},
+) => {
+  let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
   let outputCallback: ((scheduleId: string, chunk: string) => void) | undefined;
+  let stopped = false;
+  // Schedules waiting or running, and the end of the last of them
+  const queued = new Set<string>();
+  let queue: Promise<void> = Promise.resolve();
+
+  /**
+   * Run a schedule after the ones before it, so two at the same time both run. Null when it is in
+   * the queue already, e.g. an hourly one behind a long scrub.
+   */
+  const enqueue = (id: string, options: RunOptions = {}): Promise<void> | null => {
+    if (stopped || queued.has(id)) return null;
+    queued.add(id);
+    const run = queue
+      .then(() =>
+        stopped
+          ? undefined
+          : executeScheduledCommand(configPath, engine, outputCallback, id, { ...options, onSkipped, isStopped: () => stopped })
+      )
+      .catch((error) => console.error(`Schedule ${id} run failed:`, error))
+      .finally(() => {
+        queued.delete(id);
+      });
+    queue = run;
+    return run;
+  };
+
+  const start = (schedule: Schedule) =>
+    startCronJob(schedule, () => {
+      if (!enqueue(schedule.id)) console.warn(`Schedule ${schedule.name} is still waiting or running, not started again`);
+    });
 
   return {
     setOutputCallback: (callback: (scheduleId: string, chunk: string) => void) => {
@@ -332,16 +443,26 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       
       schedules
         .filter((schedule) => schedule.enabled)
-        .forEach((schedule) => startCronJob(configPath, engine, outputCallback, schedule));
+        .forEach((schedule) => start(schedule));
+
+      const missed = schedules.filter((schedule) => isMissed(schedule));
+      if (missed.length === 0) return;
+      console.log(`Missed while SnapRAID UI was off, runs soon: ${missed.map((schedule) => schedule.name).join(", ")}`);
+      catchUpTimer = setTimeout(() => missed.forEach((schedule) => enqueue(schedule.id)), catchUpDelayMs);
     },
 
     // Schedules replaced on disk, e.g. by restoring a backup
     reloadSchedules: async (): Promise<void> => {
       stopAllJobs();
-      const schedules = await loadSchedulesFromFile(configPath);
+      clearTimeout(catchUpTimer);
+      // The backup may be old, what was due since then is nothing to catch up on
+      const schedules = await changeSchedules(configPath, (stored) => {
+        const schedules = stored.map((schedule) => ({ ...schedule, nextRun: nextRunOf(schedule) }));
+        return { schedules, result: schedules };
+      });
       schedules
         .filter((schedule) => schedule.enabled)
-        .forEach((schedule) => startCronJob(configPath, engine, outputCallback, schedule));
+        .forEach((schedule) => start(schedule));
     },
 
     getSchedules: (): Promise<Schedule[]> => 
@@ -355,9 +476,9 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       const schedules = await loadSchedulesFromFile(configPath);
       if (!schedules.some((s) => s.id === id)) throw new Error(msg("server_error_schedule_not_found"));
       if (engine.currentJob()) throw new Error(msg("server_error_job_running"));
-      const done = executeScheduledCommand(configPath, engine, outputCallback, id, { manual: true }).catch((error) =>
-        console.error(`Schedule ${id} run failed:`, error)
-      );
+      // Another schedule may still be at its checks, with no job yet
+      const done = queued.size === 0 ? enqueue(id, { manual: true }) : null;
+      if (!done) throw new Error(msg("server_error_job_running"));
       return { done };
     },
 
@@ -370,13 +491,13 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       input: Omit<Schedule, "id" | "createdAt" | "updatedAt" | "lastRun" | "nextRun">
     ): Promise<Schedule> => {
       const newSchedule = createNewSchedule(input);
-      const schedules = await loadSchedulesFromFile(configPath);
-      const updated = [...schedules, newSchedule];
-      
-      await saveSchedulesToFile(configPath, updated);
+      await changeSchedules(configPath, (schedules) => ({
+        schedules: [...schedules, newSchedule],
+        result: undefined,
+      }));
 
       if (newSchedule.enabled) {
-        startCronJob(configPath, engine, outputCallback, newSchedule);
+        start(newSchedule);
       }
 
       return newSchedule;
@@ -386,18 +507,15 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       id: string,
       updates: Partial<Omit<Schedule, "id" | "createdAt">>
     ): Promise<Schedule> => {
-      const schedules = await loadSchedulesFromFile(configPath);
-      const existing = schedules.find((s) => s.id === id);
-      
-      if (!existing) {
-        throw new Error(msg("server_error_schedule_not_found"));
-      }
-
-      const wasEnabled = existing.enabled;
-      const updated = mergeScheduleUpdates(existing, updates);
-      const updatedSchedules = schedules.map((s) => (s.id === id ? updated : s));
-
-      await saveSchedulesToFile(configPath, updatedSchedules);
+      const { updated, wasEnabled } = await changeSchedules(configPath, (schedules) => {
+        const existing = schedules.find((s) => s.id === id);
+        if (!existing) throw new Error(msg("server_error_schedule_not_found"));
+        const updated = mergeScheduleUpdates(existing, updates);
+        return {
+          schedules: schedules.map((s) => (s.id === id ? updated : s)),
+          result: { updated, wasEnabled: existing.enabled },
+        };
+      });
 
       const shouldRestart =
         updated.enabled &&
@@ -406,29 +524,32 @@ export const createScheduler = (configPath: string, engine: SnapRaidEngine) => {
       if (wasEnabled && !updated.enabled) {
         stopCronJob(id);
       } else if (!wasEnabled && updated.enabled) {
-        startCronJob(configPath, engine, outputCallback, updated);
+        start(updated);
       } else if (shouldRestart) {
         stopCronJob(id);
-        startCronJob(configPath, engine, outputCallback, updated);
+        start(updated);
       }
 
       return updated;
     },
 
     deleteSchedule: async (id: string): Promise<void> => {
-      const schedules = await loadSchedulesFromFile(configPath);
-      const exists = schedules.some((s) => s.id === id);
-
-      if (!exists) {
-        throw new Error(msg("server_error_schedule_not_found"));
-      }
-
+      await changeSchedules(configPath, (schedules) => {
+        if (!schedules.some((s) => s.id === id)) throw new Error(msg("server_error_schedule_not_found"));
+        return { schedules: schedules.filter((s) => s.id !== id), result: undefined };
+      });
       stopCronJob(id);
-      const updated = schedules.filter((s) => s.id !== id);
-      await saveSchedulesToFile(configPath, updated);
     },
 
-    stopAll: () => stopAllJobs(),
+    /**
+     * Start nothing more, before the backend exits; resolved once the run in progress is recorded
+     */
+    stopAll: (): Promise<void> => {
+      stopped = true;
+      clearTimeout(catchUpTimer);
+      stopAllJobs();
+      return queue;
+    },
 
     getNextRuns: (): Map<string, Date | null> => {
       const nextRuns = new Map<string, Date | null>();

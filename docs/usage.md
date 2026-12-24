@@ -22,10 +22,10 @@ The sidebar on the left holds everything that is not specific to one page:
 | Element | What it does |
 |---|---|
 | *Active array* | Switches the SnapRAID array that all pages work on. Hidden arrays are not listed. The dropdown also has *Configuration* and *Manage arrays*. You can't switch while a job is running. |
-| *Overview* | Links to the pages *Dashboard*, *[Integrity](#integrity)*, *SMART*, *Schedules*, *Logs*, *Notifications* and *Automation*. |
+| *Overview* | Links to the pages *Dashboard*, *Health* (with the tabs *[Integrity](#integrity)* and *[SMART](smart.md)*), *Schedules* and *Logs*. |
 | *Files* | *Changes*, *Protected files* and *Duplicates*: the files on the data disks of the active array, see [Files](#files). |
 | *Array* | *Configuration* opens the page with the `snapraid.conf` of the active array, *Manage arrays* lets you add, set up, rename, show or hide arrays. See [Disks & configurations](disks.md). |
-| *Backup* | Downloads or restores all settings in one file, see [Backup and restore](disks.md#backup-and-restore). |
+| *Settings* | At the bottom, with the tabs *[Notifications](notifications.md)*, *[Automation](automation.md)* and *[Backup](disks.md#backup-and-restore)*. |
 | User box | Shown only when the login is enabled: your username and a *Log out* button. See [Security](security.md). |
 
 Your browser remembers the selected configuration and whether the sidebar is open. Below 1024 px (phones and tablets) the sidebar is hidden and opens over the page from the button at the top left; the version is shown at its bottom.
@@ -56,7 +56,7 @@ Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) or cli
 |---|---|
 | *SnapRAID commands* | Sync, Scrub, Check, Touch. Picking one opens the dashboard and starts the command there, including its dialog (for example the sync preview). Disabled while a job is running. |
 | *Navigation* | The pages from the sidebar, including *Configuration*. *Integrity* is also found with *status*, *Changes* with *diff*, *undelete*, *fix* or *recover*, *Protected files* with *list* and *Duplicates* with *dup*. |
-| *Arrays* | *Switch to "…"* for every other shown array, *Manage arrays* and *Backup* |
+| *Arrays* | *Switch to "…"* for every other shown array, *Manage arrays* |
 | *Settings* | *Theme: Light / Dark / System* |
 
 *Pool* is only available in the dashboard's *More commands* menu, when the config has a `pool` directory.
@@ -83,7 +83,9 @@ The *Array health* card can show these states, the most urgent one wins:
 
 | State | Meaning |
 |---|---|
-| *All good* | Parity complete, no bad blocks, sync and scrub recent enough |
+| *All good* | Parity complete, no bad blocks, sync and scrub recent enough, nothing found by SMART |
+| *Keep an eye on a disk* | The array is protected, but SMART found something on a disk that is not critical yet, e.g. reallocated sectors. See [SMART & disk health](smart.md) |
+| *Last scrub failed* | The last scrub ended with an error, the notice links to its log |
 | *Sync overdue*, *Scrub overdue*, *Sync and scrub overdue* | The last sync is more than 7 days old, the last scrub more than 30 days, or some blocks were last verified more than 120 days ago. Old blocks are not flagged while recent scrubs (successful, at most 30 days old) are working through them; the scrub card then says *Catching up: each scrub verifies the oldest blocks first.* |
 | *Disk not available* | A data disk's directory is missing or empty although SnapRAID knows files on it, or a parity file is gone. The disk is most likely not mounted. [Scheduled jobs are skipped](scheduling.md#when-a-schedule-is-skipped) until it is back, so no sync removes its files from parity |
 | *Filesystem degraded* | A disk's filesystem lost one of its devices (btrfs, bcachefs or mdadm across several devices). The data can still be read, but the filesystem has no redundancy of its own left. SnapRAID 15 reports it in every device command; the dashboard learns it from the power state check and the SMART read. See [SMART & disk health](smart.md#degraded-filesystems) |
@@ -105,6 +107,10 @@ When there is something to do, a notice above the cards offers the matching acti
 - **Sync incomplete**: *Run sync again* and a link to the log of the failed sync.
 - **Bad blocks**: *Repair and verify* restores the bad blocks from parity (`fix -e`) after a confirmation, and then checks them again (`scrub -p bad`), which clears them once they are good. The scrub only follows a successful repair, and only if no other job started in between. *Verify only (scrub -p bad)* runs the check alone, e.g. after a repair done by hand.
 - **Files without sub-second timestamps**: *Run touch*, so SnapRAID can reliably detect moved and copied files (`snapraid touch`).
+
+### Finish your protection
+
+After the first sync a checklist shows what is still missing: a schedule for sync and scrub, notifications, a login, and a test restore. For the test restore, copy a small file to a data disk, run a sync, delete the copy and restore it under *Changes*. The list disappears once everything is done, or with *Hide* (per array, in this browser).
 
 ### Disks
 
@@ -182,7 +188,7 @@ Regular scrubs are best run by a schedule, see [Scheduling](scheduling.md).
 
 ### Integrity
 
-*Integrity* in the sidebar (or *Details* on the dashboard's health card) shows the details of `snapraid status`, the same status as the dashboard:
+*Health* in the sidebar (or *Details* on the dashboard's health card) opens *Integrity*. It shows the details of `snapraid status`, the same status as the dashboard:
 
 <img src="screenshots/integrity.png" alt="Integrity page" width="900">
 

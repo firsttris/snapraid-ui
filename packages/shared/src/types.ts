@@ -129,7 +129,9 @@ export interface CommandOutput {
   aborted?: boolean; // Stopped on user request
 }
 
-export type SnapRaidCommand = 'status' | 'sync' | 'scrub' | 'diff' | 'fix' | 'check' | 'pool' | 'smart' | 'probe' | 'devices' | 'list' | 'touch' | 'dup';
+export const SNAPRAID_COMMANDS = ['status', 'sync', 'scrub', 'diff', 'fix', 'check', 'pool', 'smart', 'probe', 'devices', 'list', 'touch', 'dup'] as const;
+
+export type SnapRaidCommand = (typeof SNAPRAID_COMMANDS)[number];
 
 export interface LogFile {
   filename: string;
@@ -185,6 +187,7 @@ export interface LastRun {
 export interface LastRuns {
   sync: LastRun | null;
   scrub: LastRun | null;
+  fix?: LastRun | null; // Only from the UI's logs
   // The latest diff after the last sync that found nothing to sync (ISO string): the array is
   // protected as of then, so the sync is not overdue
   nothingToSync?: string | null;
@@ -353,6 +356,8 @@ export interface Schedule {
   maxUpdatedFiles?: number | null;
   // The next timed run is skipped once, then this is cleared; "Run now" ignores it
   skipNext?: boolean;
+  // The server was off when a run was due: run it once the server is back
+  catchUp?: boolean;
   // sync only: run `touch` first, files with a zero sub-second timestamp get one so moves are detected
   touchBefore?: boolean;
   // sync only: scrub args to run after a successful sync, null or missing runs no scrub
@@ -411,6 +416,13 @@ export interface DevicesReport {
   rawOutput: string;
 }
 
+// An earlier snapraid.conf, kept when SnapRAID UI changed it
+export interface ConfigVersion {
+  id: string;
+  replacedAt: string;      // ISO string, until then the file looked like this
+  content: string;
+}
+
 // File list types (from snapraid list command)
 export interface SnapRaidFileInfo {
   size: number;            // File size in bytes
@@ -427,6 +439,35 @@ export interface ListReport {
   totalLinks: number;
   timestamp: string;       // ISO string
   rawOutput: string;
+}
+
+// The protected files of the last sync, a folder or a search at a time
+export interface FolderEntry {
+  name: string;
+  path: string;            // Without a trailing slash
+  files: number;           // In it and below
+  bytes: number;
+  disks: string[];
+}
+
+export interface ProtectedFolder {
+  totalFiles: number;      // Of the whole array
+  totalSize: number;
+  folders: FolderEntry[];  // Biggest first
+  files: SnapRaidFileInfo[]; // Directly in the folder, by name, the first of them
+  fileCount: number;       // How many are directly in the folder
+}
+
+export interface ProtectedDiskTotal {
+  disk: string;
+  files: number;
+  bytes: number;
+}
+
+export interface ProtectedSearch {
+  matches: SnapRaidFileInfo[]; // The first of them
+  total: number;
+  disks: ProtectedDiskTotal[]; // Of every match
 }
 
 // Diff report types (from snapraid diff command)
@@ -646,7 +687,7 @@ export interface DaemonCheck {
 }
 
 // Notifications
-export type NotificationEvent = 'job_failed' | 'data_errors' | 'schedule_skipped' | 'smart_warning' | 'job_succeeded';
+export type NotificationEvent = 'job_failed' | 'data_errors' | 'schedule_skipped' | 'smart_warning' | 'job_succeeded' | 'monthly_report';
 export type NotificationChannel = 'email' | 'ntfy' | 'webhook';
 
 // Returned instead of stored passwords and tokens; sending it back keeps the stored value

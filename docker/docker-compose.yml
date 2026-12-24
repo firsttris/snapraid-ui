@@ -7,6 +7,8 @@ services:
       dockerfile: docker/Dockerfile
     container_name: snapraid-ui
     restart: unless-stopped
+    # A running sync or scrub gets time to stop cleanly and save its state
+    stop_grace_period: 2m
     ports:
       - "3000:80"
     volumes:

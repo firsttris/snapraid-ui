@@ -32,6 +32,10 @@ const parseLogTimestamp = (dateStr: string, timeStr: string): string => {
 
 export { parseRunResult };
 
+const KEEP_NEWEST: SnapRaidCommand[] = ["sync", "scrub", "check", "fix"];
+
+const LOG_NAME = /^([\w-]+)-(\d{8})-(\d{6})\.log$/;
+
 export const createLogManager = (logDirectory: string): LogManager => {
   // Outcome and config of each log, read once per file version; the list is reloaded often
   const summaryCache = new Map<string, { key: string; result: RunResult; configPath?: string }>();
@@ -94,7 +98,7 @@ export const createLogManager = (logDirectory: string): LogManager => {
       const logs = await Promise.all(
         entries.map(async ({ name: filename, path }): Promise<LogFile | null> => {
           const stat = await statFile(path);
-          const match = filename.match(/^([\w-]+)-(\d{8})-(\d{6})\.log$/);
+          const match = filename.match(LOG_NAME);
           
           if (!match) return null;
           
@@ -163,11 +167,17 @@ export const createLogManager = (logDirectory: string): LogManager => {
     return null;
   };
 
+  // Names come from the URL: only a log of this directory, no path out of it
+  const logPathOf = (filename: string): string => {
+    if (!LOG_NAME.test(filename)) throw new Error(`Log file not found: ${filename}`);
+    return join(logDirectory, filename);
+  };
+
   /**
    * Read log file content
    */
   const readLog = async (filename: string): Promise<string> => {
-    const logPath = join(logDirectory, filename);
+    const logPath = logPathOf(filename);
     try {
       return await readFile(logPath, "utf8");
     } catch (error) {
@@ -179,16 +189,26 @@ export const createLogManager = (logDirectory: string): LogManager => {
   };
 
   /**
-   * Delete old log files based on maxFiles and maxAge
+   * Delete old log files based on maxFiles and maxAge. The last sync, scrub, check and fix of each
+   * array stay: the dashboard and the check report read them, and a scrub can be longer ago than maxAge.
    */
   const rotateLogs = async (maxFiles: number, maxAge: number): Promise<number> => {
     const logs = await listLogs();
     const now = Date.now();
     const maxAgeMs = maxAge * 24 * 60 * 60 * 1000; // days to milliseconds
 
-    const logsToDelete = logs.filter((log, index) => 
-      (maxFiles > 0 && index >= maxFiles) ||
-      (maxAge > 0 && now - new Date(log.timestamp).getTime() > maxAgeMs)
+    const newest = new Map<string, LogFile>();
+    for (const log of logs) {
+      const key = `${log.command}\0${log.configPath}`;
+      if (KEEP_NEWEST.includes(log.command) && !newest.has(key)) newest.set(key, log);
+    }
+    const kept = new Set(newest.values());
+
+    const logsToDelete = logs.filter((log, index) =>
+      !kept.has(log) && (
+        (maxFiles > 0 && index >= maxFiles) ||
+        (maxAge > 0 && now - new Date(log.timestamp).getTime() > maxAgeMs)
+      )
     );
 
     const deleteResults = await Promise.all(
@@ -210,7 +230,7 @@ export const createLogManager = (logDirectory: string): LogManager => {
    * Delete a specific log file
    */
   const deleteLog = async (filename: string): Promise<void> => {
-    const logPath = join(logDirectory, filename);
+    const logPath = logPathOf(filename);
     try {
       await remove(logPath);
     } catch (error) {

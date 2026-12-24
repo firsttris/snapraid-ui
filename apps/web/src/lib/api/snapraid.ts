@@ -10,10 +10,11 @@ import type {
   DupReport,
   FinishedJob,
   LastRuns,
-  ListReport,
   ParityLevelUsage,
   ParsedSnapRaidConfig,
   ProbeReport,
+  ProtectedFolder,
+  ProtectedSearch,
   ReplacementStep,
   RestoreFile,
   RunningJob,
@@ -437,18 +438,31 @@ export const probe = async (configPath: string): Promise<ProbeReport> => {
   return response.json()
 }
 
-/**
- * Get file list from SnapRAID
- */
-export const getFileList = async (configPath: string): Promise<ListReport> => {
+const getProtectedFiles = async (query: Record<string, string>) => {
   const response = await apiFetch(
-    `${API_BASE}/snapraid/list?path=${encodeURIComponent(configPath)}`,
+    `${API_BASE}/snapraid/protected-files?${new URLSearchParams(query)}`,
   )
   if (!response.ok) {
     throw await apiError(response)
   }
   return response.json()
 }
+
+/**
+ * A folder of the files the last sync protected, '' for the top
+ */
+export const getProtectedFolder = (
+  path: string,
+  folder: string,
+): Promise<ProtectedFolder> => getProtectedFiles({ path, folder })
+
+/**
+ * Protected files whose path contains the search
+ */
+export const searchProtectedFiles = (
+  path: string,
+  search: string,
+): Promise<ProtectedSearch> => getProtectedFiles({ path, search })
 
 /**
  * Report of the last check job of a config, read from its log

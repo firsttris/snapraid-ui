@@ -7,15 +7,15 @@ import {
   useEffect,
   useState,
 } from 'react'
+import { changePassword } from '../lib/api/auth'
 import {
-  changePassword,
   createPasskey,
   deletePasskey,
   listPasskeys,
   passkeyCancelled,
   passkeysSupported,
   renamePasskey,
-} from '../lib/api/auth'
+} from '../lib/api/passkeys'
 import * as m from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { errorMessage, useFeedback } from './Feedback'

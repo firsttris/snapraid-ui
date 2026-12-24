@@ -1,6 +1,6 @@
 import type { DiskIssue, SnapRaidStatus } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { getArrayHealth } from '../ArrayHealthPanel'
+import { getArrayHealth } from '../../lib/array-health'
 
 const status = (diskIssues: DiskIssue[] = [], hasErrors = false) =>
   ({
@@ -40,6 +40,29 @@ const changed: DiskIssue = {
 describe('getArrayHealth', () => {
   it('a missing or empty disk comes first, even before bad blocks', () => {
     expect(health({ status: status([empty], true) })).toBe('degraded')
+  })
+
+  it('something SMART found is worth a look, after what needs doing', () => {
+    expect(health({ smartWatch: ['d3'] })).toBe('watch')
+    expect(health({ smartWatch: ['d3'], smartCritical: ['d4'] })).toBe(
+      'failing',
+    )
+    expect(health({ smartWatch: ['d3'], status: status([], true) })).toBe(
+      'errors',
+    )
+  })
+
+  it('a failed scrub is not all good, one with warnings is', () => {
+    const scrub = (result: 'error' | 'warning') =>
+      health({
+        lastScrub: {
+          timestamp: new Date().toISOString(),
+          result,
+          logFile: 'scrub.log',
+        },
+      })
+    expect(scrub('error')).toBe('scrub_failed')
+    expect(scrub('warning')).toBe('healthy')
   })
 
   it('a failing disk outranks bad blocks', () => {

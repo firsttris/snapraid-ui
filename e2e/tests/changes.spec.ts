@@ -19,16 +19,16 @@ test('deleted and encrypted files are restored to their state of the last sync',
   await expect(page).toHaveURL(/\/changes\?tab=deleted$/)
   await expect(page.getByRole('tab', { name: /Deleted\s*1/ })).toBeVisible()
   await page.getByRole('checkbox', { name: 'movies/trailer.mkv' }).check()
-  await page.getByRole('button', { name: 'Restore 1 files' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 files' }).click()
+  await page.getByRole('button', { name: 'Restore 1 file' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 file' }).click()
   await app.expectFinished('Restore')
   expect((await array.readFile('d2', 'movies/trailer.mkv')).equals(trailer)).toBe(true)
 
   await page.getByRole('tab', { name: /Changed\s*1/ }).click()
   await expect(page.getByText(/replaces the current content/)).toBeVisible()
   await page.getByRole('checkbox', { name: 'photos/holiday.jpg' }).check()
-  await page.getByRole('button', { name: 'Restore 1 files' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 files' }).click()
+  await page.getByRole('button', { name: 'Restore 1 file' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 file' }).click()
   await app.expectFinished('Restore')
   expect((await array.readFile('d1', 'photos/holiday.jpg')).equals(holiday)).toBe(true)
 
@@ -54,8 +54,8 @@ test('a file of the same path on another disk is left alone', async ({ page, app
   await expect(page.getByRole('tab', { name: /Changed\s*2/ })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('searchbox', { name: 'Search files' }).or(page.getByLabel('Search files')).fill('d1')
   await page.getByRole('checkbox', { name: 'Select all shown files' }).check()
-  await page.getByRole('button', { name: 'Restore 1 files' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 files' }).click()
+  await page.getByRole('button', { name: 'Restore 1 file' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore 1 file' }).click()
   await app.expectFinished('Restore')
 
   expect((await array.readFile('d1', 'shared/notes.txt')).equals(original)).toBe(true)
@@ -117,7 +117,7 @@ test('new files with their folder totals and moved files are listed, sync starts
   // Nothing deleted or changed: the new files come first
   await expect(page.getByRole('tab', { name: /New\s*2/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('not protected yet')).toBeVisible()
-  await expect(page.getByText('1 files · 20.0 KB')).toBeVisible()
+  await expect(page.getByText('1 file · 20.0 KB')).toBeVisible()
   await expect(page.getByRole('row', { name: /new\/clips\/x\.bin d1 10\.0 KB/ })).toBeVisible()
 
   await page.getByRole('tab', { name: /Moved\/copied\s*1/ }).click()

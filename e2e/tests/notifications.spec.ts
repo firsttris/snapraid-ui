@@ -57,6 +57,15 @@ test('a failed scheduled job is reported to the webhook', async ({ page, app }) 
     await expect.poll(() => receiver.received.length, { timeout: 60_000 }).toBe(2)
     expect(receiver.received[1]).toMatchObject({ event: 'job_failed', severity: 'error' })
     expect(receiver.received[1].title).toBe('Failed: Nightly sync')
+
+    // The report counts that failed run
+    await app.waitForIdle()
+    await page.getByRole('switch', { name: /^Monthly report/ }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Send the last 30 days now' }).click()
+    await expect(page.getByText('Report sent')).toBeVisible()
+    expect(receiver.received[2]).toMatchObject({ event: 'monthly_report', severity: 'warning' })
+    expect(receiver.received[2].message).toContain('Sync: 1 failed')
   } finally {
     await app.api.put(`${API_URL}/notifications`, { data: defaults })
     await receiver.close()

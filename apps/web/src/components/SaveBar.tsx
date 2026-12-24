@@ -11,7 +11,10 @@ interface SaveBarProps {
 export const SAVE_BAR_SPACE = ''
 
 export const SaveBar = ({ hint, children }: SaveBarProps) => (
-  <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t bg-background/90 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+  <div
+    data-save-bar
+    className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t bg-background/90 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/75"
+  >
     {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
     {children}
   </div>

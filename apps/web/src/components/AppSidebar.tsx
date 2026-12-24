@@ -1,6 +1,5 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import {
-  ArchiveRestore,
   Check,
   ChevronsUpDown,
   HardDrive,
@@ -8,16 +7,23 @@ import {
   Layers,
   LogOut,
 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useConfig, useLogout, useSession } from '../hooks/queries'
 import { useAppShell } from '../hooks/useAppShell'
 import { useJob } from '../hooks/useJob'
 import { useSelectedConfig } from '../hooks/useSelectedConfig'
-import { ARRAY_NAV_ITEM, FILE_NAV_ITEMS, NAV_ITEMS } from '../lib/nav'
+import {
+  ARRAY_NAV_ITEM,
+  FILE_NAV_ITEMS,
+  NAV_ITEMS,
+  type NavItem,
+  type NavSection,
+  SETTINGS_SECTION,
+  sectionOf,
+} from '../lib/nav'
 import { cn } from '../lib/utils'
 import { APP_VERSION, releaseUrl } from '../lib/version'
 import * as m from '../paraglide/messages'
-import { AccountDialog } from './AccountDialog'
 import { Button } from './ui/button'
 import {
   DropdownMenu,
@@ -30,6 +36,13 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
+// Only loaded when it is opened
+const AccountDialog = lazy(() =>
+  import('./AccountDialog').then((module) => ({
+    default: module.AccountDialog,
+  })),
+)
+
 const navLinkClass =
   'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-[color,background-color,transform] duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-foreground before:opacity-0 data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground data-[status=active]:before:opacity-100 disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0'
 
@@ -39,11 +52,40 @@ const GroupLabel = ({ children }: { children: string }) => (
   </div>
 )
 
+// A page, or a section that opens its first page and stays marked on all of them
+const NavEntry = ({
+  item,
+  onNavigate,
+}: {
+  item: NavItem | NavSection
+  onNavigate: () => void
+}) => {
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const Icon = item.icon
+  const isSection = 'pages' in item
+  const active = isSection && sectionOf(pathname) === item
+  const to = isSection ? item.pages[0].to : item.to
+
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      data-slot="nav-link"
+      className={navLinkClass}
+      activeOptions={{ exact: to === '/' }}
+      {...(active && { 'data-status': 'active' })}
+    >
+      <Icon />
+      {item.label()}
+    </Link>
+  )
+}
+
 // Picks the SnapRAID config all pages work on
 const ConfigSwitcher = ({ onNavigate }: { onNavigate: () => void }) => {
   const { data: config } = useConfig()
   const { selectedConfig, setSelectedConfig } = useSelectedConfig()
-  const { openConfigDialog } = useAppShell()
+  const { openArrayManager } = useAppShell()
   const navigate = useNavigate()
   const job = useJob()
   const enabledConfigs = config?.snapraidConfigs.filter((c) => c.enabled) ?? []
@@ -107,7 +149,7 @@ const ConfigSwitcher = ({ onNavigate }: { onNavigate: () => void }) => {
         <DropdownMenuItem
           onSelect={() => {
             onNavigate()
-            openConfigDialog('manager')
+            openArrayManager()
           }}
         >
           <Layers />
@@ -166,7 +208,11 @@ const UserBox = () => {
         </TooltipTrigger>
         <TooltipContent>{m.nav_logout()}</TooltipContent>
       </Tooltip>
-      {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} />}
+      {accountOpen && (
+        <Suspense>
+          <AccountDialog onClose={() => setAccountOpen(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -184,7 +230,7 @@ const VersionLink = () => (
 )
 
 const SidebarBody = ({ onNavigate }: { onNavigate: () => void }) => {
-  const { openConfigDialog } = useAppShell()
+  const { openArrayManager } = useAppShell()
 
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-3">
@@ -203,18 +249,8 @@ const SidebarBody = ({ onNavigate }: { onNavigate: () => void }) => {
 
       <nav className="flex flex-col gap-0.5" aria-label={m.navigation()}>
         <GroupLabel>{m.sidebar_group_overview()}</GroupLabel>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            onClick={onNavigate}
-            data-slot="nav-link"
-            className={navLinkClass}
-            activeOptions={{ exact: to === '/' }}
-          >
-            <Icon />
-            {label()}
-          </Link>
+        {NAV_ITEMS.map((item) => (
+          <NavEntry key={item.label()} item={item} onNavigate={onNavigate} />
         ))}
       </nav>
 
@@ -223,38 +259,21 @@ const SidebarBody = ({ onNavigate }: { onNavigate: () => void }) => {
         aria-label={m.sidebar_group_files()}
       >
         <GroupLabel>{m.sidebar_group_files()}</GroupLabel>
-        {FILE_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            onClick={onNavigate}
-            data-slot="nav-link"
-            className={navLinkClass}
-          >
-            <Icon />
-            {label()}
-          </Link>
+        {FILE_NAV_ITEMS.map((item) => (
+          <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
         ))}
       </nav>
 
       <div className="flex flex-col gap-0.5">
         <GroupLabel>{m.sidebar_group_array()}</GroupLabel>
-        <Link
-          to={ARRAY_NAV_ITEM.to}
-          onClick={onNavigate}
-          data-slot="nav-link"
-          className={navLinkClass}
-        >
-          <ARRAY_NAV_ITEM.icon />
-          {ARRAY_NAV_ITEM.label()}
-        </Link>
+        <NavEntry item={ARRAY_NAV_ITEM} onNavigate={onNavigate} />
         <button
           type="button"
           data-slot="nav-link"
           className={cn(navLinkClass, 'text-left')}
           onClick={() => {
             onNavigate()
-            openConfigDialog('manager')
+            openArrayManager()
           }}
         >
           <Layers />
@@ -263,18 +282,7 @@ const SidebarBody = ({ onNavigate }: { onNavigate: () => void }) => {
       </div>
 
       <div className="mt-auto flex flex-col gap-4">
-        <button
-          type="button"
-          data-slot="nav-link"
-          className={cn(navLinkClass, 'text-left')}
-          onClick={() => {
-            onNavigate()
-            openConfigDialog('backup')
-          }}
-        >
-          <ArchiveRestore />
-          {m.backup_title()}
-        </button>
+        <NavEntry item={SETTINGS_SECTION} onNavigate={onNavigate} />
         <UserBox />
         <VersionLink />
       </div>

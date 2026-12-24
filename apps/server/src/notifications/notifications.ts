@@ -34,6 +34,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
     schedule_skipped: true,
     smart_warning: true,
     job_succeeded: false,
+    monthly_report: false,
   },
   includeManualJobs: false,
   smartFailureThreshold: 25,

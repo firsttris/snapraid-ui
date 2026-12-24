@@ -1,5 +1,4 @@
 import type {
-  DiskIssue,
   JobProgress,
   LastRun,
   Schedule,
@@ -8,44 +7,41 @@ import type {
 } from '@shared/types'
 import { Link } from '@tanstack/react-router'
 import {
-  AlertTriangle,
   CalendarClock,
-  CircleHelp,
   FileText,
-  HardDrive,
   Hourglass,
   Info,
-  Loader2,
-  type LucideIcon,
-  OctagonAlert,
   RefreshCw,
   ScanSearch,
-  ShieldAlert,
-  ShieldCheck,
-  Unplug,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { getCommandDescription, getCommandLabel } from '../lib/commands'
-import { getResultLabel } from '../lib/run-result'
+import { getArrayHealth } from '../lib/array-health'
+import { getCommandLabel } from '../lib/commands'
 import {
-  cn,
-  daysSince,
   formatRelativeTime,
-  SCRUB_OLDEST_STALE_DAYS,
   SCRUB_STALE_DAYS,
   SYNC_STALE_DAYS,
-  scrubKeepingUp,
 } from '../lib/utils'
 import * as m from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
-import { CommandMenu } from './CommandMenu'
+import {
+  LastRunTile,
+  ScrubCoverage,
+  Tile,
+  TileCaption,
+  TileSkeleton,
+  TileValue,
+} from './health/HealthTiles'
+import {
+  describeDiskIssue,
+  getHealthMessage,
+  getHealthTitle,
+  HEALTH_STYLES,
+  HealthBadge,
+} from './health/health-display'
 import { RunningJobBox } from './RunningJobBox'
 import { LoadingHint, Skeleton } from './Skeleton'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { Card } from './ui/card'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 interface RunningJobInfo {
   command: string
@@ -67,6 +63,7 @@ interface ArrayHealthPanelProps {
   isSchedulesLoading: boolean
   runningJob: RunningJobInfo | undefined // Job of this config that is running right now
   smartCritical: string[] // Disks SMART rates critical, empty until SMART was read
+  smartWatch: string[] // Disks SMART found something on, not critical yet
   fsDegraded: string[] // Disks on a filesystem running degraded with a missing device
   onExecute: (command: SnapRaidCommand) => void
   onAbort: () => void
@@ -76,392 +73,7 @@ interface ArrayHealthPanelProps {
   actionsDisabled: boolean
 }
 
-type Health =
-  | 'healthy'
-  | 'attention'
-  | 'sync_incomplete'
-  | 'disk_changed'
-  | 'errors'
-  | 'failing'
-  | 'fs_degraded'
-  | 'degraded'
-  | 'busy'
-  | 'unknown'
-
-const HEALTH_STYLES: Record<
-  Health,
-  {
-    tile: string
-    ping: string
-    value: string
-    alert: 'warning' | 'destructive' | 'info' | 'default'
-    icon: LucideIcon
-  }
-> = {
-  healthy: {
-    tile: 'bg-green-50 text-green-700',
-    ping: 'bg-green-500',
-    value: '',
-    alert: 'default',
-    icon: ShieldCheck,
-  },
-  attention: {
-    tile: 'bg-yellow-50 text-yellow-800',
-    ping: 'bg-yellow-500',
-    value: 'text-yellow-800',
-    alert: 'warning',
-    icon: AlertTriangle,
-  },
-  sync_incomplete: {
-    tile: 'bg-orange-50 text-orange-700',
-    ping: 'bg-orange-500',
-    value: 'text-orange-700',
-    alert: 'warning',
-    icon: AlertTriangle,
-  },
-  disk_changed: {
-    tile: 'bg-yellow-50 text-yellow-800',
-    ping: 'bg-yellow-500',
-    value: 'text-yellow-800',
-    alert: 'warning',
-    icon: AlertTriangle,
-  },
-  errors: {
-    tile: 'bg-red-50 text-red-700',
-    ping: 'bg-red-500',
-    value: 'text-red-700',
-    alert: 'destructive',
-    icon: ShieldAlert,
-  },
-  failing: {
-    tile: 'bg-red-50 text-red-700',
-    ping: 'bg-red-500',
-    value: 'text-red-700',
-    alert: 'destructive',
-    icon: OctagonAlert,
-  },
-  fs_degraded: {
-    tile: 'bg-red-50 text-red-700',
-    ping: 'bg-red-500',
-    value: 'text-red-700',
-    alert: 'destructive',
-    icon: HardDrive,
-  },
-  degraded: {
-    tile: 'bg-red-50 text-red-700',
-    ping: 'bg-red-500',
-    value: 'text-red-700',
-    alert: 'destructive',
-    icon: Unplug,
-  },
-  busy: {
-    tile: 'bg-blue-50 text-blue-700',
-    ping: 'bg-blue-500',
-    value: 'text-blue-700',
-    alert: 'info',
-    icon: Loader2,
-  },
-  unknown: {
-    tile: 'bg-muted text-muted-foreground',
-    ping: 'bg-gray-400',
-    value: 'text-muted-foreground',
-    alert: 'default',
-    icon: CircleHelp,
-  },
-}
-
-// Tinted icon; a calm ring pulses while all is well, errors pulse to draw the eye
-const HealthBadge = ({ health }: { health: Health }) => {
-  const { tile, ping, icon: Icon } = HEALTH_STYLES[health]
-  const pulses =
-    health === 'healthy' ||
-    health === 'errors' ||
-    health === 'failing' ||
-    health === 'fs_degraded' ||
-    health === 'degraded'
-  return (
-    <span className="relative flex size-8 shrink-0 items-center justify-center">
-      {pulses && (
-        <span className={`ui-ping absolute inset-0 rounded-lg ${ping}`} />
-      )}
-      <span
-        className={`relative flex size-8 items-center justify-center rounded-lg ${tile}`}
-      >
-        <Icon className={cn('size-4', health === 'busy' && 'animate-spin')} />
-      </span>
-    </span>
-  )
-}
-
-const getHealthTitle = (
-  health: Health,
-  syncOverdue: boolean,
-  scrubOverdue: boolean,
-): string => {
-  switch (health) {
-    case 'healthy':
-      return m.health_healthy()
-    case 'attention':
-      return syncOverdue && scrubOverdue
-        ? m.health_attention_both()
-        : syncOverdue
-          ? m.health_attention_sync()
-          : m.health_attention_scrub()
-    case 'sync_incomplete':
-      return m.health_sync_incomplete()
-    case 'disk_changed':
-      return m.health_disk_changed()
-    case 'errors':
-      return m.health_errors()
-    case 'failing':
-      return m.health_failing()
-    case 'fs_degraded':
-      return m.health_fs_degraded()
-    case 'degraded':
-      return m.health_degraded()
-    case 'busy':
-      return m.health_busy()
-    case 'unknown':
-      return m.health_unknown()
-  }
-}
-
-const getHealthMessage = (
-  health: Health,
-  status: SnapRaidStatus | undefined,
-  smartCritical: string[],
-  fsDegraded: string[],
-): string => {
-  switch (health) {
-    case 'healthy':
-      return m.health_healthy_msg()
-    case 'attention':
-      // The overdue runs below explain themselves
-      return ''
-    case 'sync_incomplete':
-      // Unsynced blocks come from the content file, a failed run from its log
-      return status?.unsyncedBlocks
-        ? m.health_sync_incomplete_blocks({ count: status.unsyncedBlocks })
-        : m.health_sync_incomplete_msg()
-    case 'disk_changed':
-      return m.health_disk_changed_msg()
-    case 'errors':
-      return m.health_errors_msg()
-    case 'failing':
-      return m.health_failing_msg({ disks: smartCritical.join(', ') })
-    case 'fs_degraded':
-      return m.health_fs_degraded_msg({ disks: fsDegraded.join(', ') })
-    case 'degraded':
-      return m.health_degraded_msg()
-    case 'busy':
-      return m.health_busy_msg()
-    case 'unknown':
-      return m.health_unknown_msg()
-  }
-}
-
-// Overdue runs; the tiles flag them too, the hints add the action
-const staleDays = (run: LastRun | null | undefined, limit: number) => {
-  if (!run) return undefined
-  const days = daysSince(run.timestamp)
-  // Rounded like the tile's "9 days ago", so notice and tile say the same
-  return days > limit ? Math.round(days) : undefined
-}
-
-/** The last sync, or a later diff that found nothing to sync */
-export const protectedAsOf = (
-  lastSync: LastRun | null | undefined,
-  nothingToSync: string | null | undefined,
-): LastRun | null | undefined =>
-  lastSync &&
-  nothingToSync &&
-  Date.parse(nothingToSync) > Date.parse(lastSync.timestamp)
-    ? { ...lastSync, timestamp: nothingToSync }
-    : lastSync
-
-// Recent partial scrubs can leave old blocks behind, the status knows their age
-const oldestBlockStale = (status: SnapRaidStatus | undefined) =>
-  status?.oldestScrubDays !== undefined &&
-  status.oldestScrubDays > SCRUB_OLDEST_STALE_DAYS
-    ? status.oldestScrubDays
-    : undefined
-
-interface HealthInput {
-  status: SnapRaidStatus | undefined
-  isStatusError: boolean
-  isBusy: boolean
-  lastSync: LastRun | null | undefined
-  lastScrub: LastRun | null | undefined
-  // A diff after the last sync found nothing to sync (LastRuns.nothingToSync)
-  nothingToSync?: string | null
-  smartCritical?: string[]
-  fsDegraded?: string[]
-}
-
-// A missing or empty disk is not there, a changed filesystem is expected after replacing one
-const isUnavailable = (issue: DiskIssue) => issue.kind !== 'uuid_changed'
-
-/**
- * Overall state of the array from the status and the last runs, shared by the
- * panel and the page's command buttons
- */
-export const getArrayHealth = ({
-  status,
-  isStatusError,
-  isBusy,
-  lastSync,
-  lastScrub,
-  nothingToSync,
-  smartCritical = [],
-  fsDegraded = [],
-}: HealthInput) => {
-  const diskIssues = status?.diskIssues ?? []
-  // status only reads the content file, so it still looks healthy when the last
-  // sync failed before recording new files
-  const lastSyncFailed =
-    !!lastSync && lastSync.result !== 'ok' && lastSync.result !== 'warning'
-  // A sync with nothing to record protects nothing more: the array counts as protected as of
-  // the diff that found nothing (#92)
-  const syncOverdue = staleDays(
-    protectedAsOf(lastSync, nothingToSync),
-    SYNC_STALE_DAYS,
-  )
-  const scrubOverdue = staleDays(lastScrub, SCRUB_STALE_DAYS)
-  const keepingUp = scrubKeepingUp(lastScrub)
-  const oldestOverdue = keepingUp ? undefined : oldestBlockStale(status)
-  // While a job holds SnapRAID's lock the last known status (kept across reloads) stands in
-  const health: Health = !status
-    ? isBusy
-      ? 'busy'
-      : 'unknown'
-    : isStatusError && !isBusy
-      ? 'unknown'
-      : diskIssues.some(isUnavailable)
-        ? 'degraded'
-        : fsDegraded.length > 0
-          ? 'fs_degraded'
-          : smartCritical.length > 0
-            ? 'failing'
-            : status.hasErrors
-              ? 'errors'
-              : status.syncIncomplete || lastSyncFailed
-                ? 'sync_incomplete'
-                : diskIssues.length > 0
-                  ? 'disk_changed'
-                  : syncOverdue !== undefined ||
-                      scrubOverdue !== undefined ||
-                      oldestOverdue !== undefined
-                    ? 'attention'
-                    : 'healthy'
-  // Sync is the fix for most problems, it only stands out when it is due
-  const syncDue =
-    health === 'sync_incomplete' ||
-    (health === 'attention' && syncOverdue !== undefined)
-  return {
-    health,
-    diskIssues,
-    lastSyncFailed,
-    syncOverdue,
-    scrubOverdue,
-    oldestOverdue,
-    keepingUp,
-    syncDue,
-  }
-}
-
-/**
- * Status, scrub, sync and the menu of the other commands, for the page header
- */
-export const DashboardActions = ({
-  onExecute,
-  disabled,
-  syncDue,
-  hasPool,
-}: {
-  onExecute: (command: SnapRaidCommand) => void
-  disabled: boolean
-  syncDue: boolean
-  hasPool: boolean
-}) => (
-  <div className="flex flex-wrap items-center gap-2">
-    <Button
-      onClick={() => onExecute('scrub')}
-      disabled={disabled}
-      variant="outline"
-      title={getCommandDescription('scrub')}
-    >
-      {getCommandLabel('scrub')}
-    </Button>
-    <Button
-      onClick={() => onExecute('sync')}
-      disabled={disabled}
-      variant={syncDue ? 'success' : 'default'}
-      title={getCommandDescription('sync')}
-    >
-      <RefreshCw />
-      {getCommandLabel('sync')}
-    </Button>
-    <CommandMenu onSelect={onExecute} disabled={disabled} hasPool={hasPool} />
-  </div>
-)
-
-/**
- * Age of the shown status with a button to read it again, for the page description
- */
-export const StatusAge = ({
-  timestamp,
-  isLoading,
-  disabled,
-  onRefresh,
-}: {
-  timestamp: string | undefined
-  isLoading: boolean
-  disabled: boolean
-  onRefresh: () => void
-}) => (
-  <span className="flex items-center gap-1">
-    {timestamp && (
-      <span title={new Date(timestamp).toLocaleString()}>
-        {m.health_updated({
-          time: formatRelativeTime(timestamp, getLocale()),
-        })}
-      </span>
-    )}
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          onClick={onRefresh}
-          disabled={disabled || isLoading}
-          variant="ghost"
-          size="icon-sm"
-          className="size-7"
-          aria-label={m.health_refresh()}
-        >
-          <RefreshCw className={cn('size-3.5', isLoading && 'animate-spin')} />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{m.health_refresh()}</TooltipContent>
-    </Tooltip>
-  </span>
-)
-
-const describeDiskIssue = (issue: DiskIssue) => {
-  const { disk, path } = issue
-  switch (issue.kind) {
-    case 'missing':
-      return m.health_disk_missing({ disk, path })
-    case 'empty':
-      return m.health_disk_empty({
-        disk,
-        path,
-        count: (issue.files ?? 0).toLocaleString(getLocale()),
-      })
-    case 'uuid_changed':
-      return m.health_disk_uuid_changed({ disk, path })
-  }
-}
-
-const LogLink = ({ logFile }: { logFile: string }) => (
+export const LogLink = ({ logFile }: { logFile: string }) => (
   <Link
     to="/logs"
     search={{ file: logFile }}
@@ -497,222 +109,6 @@ const HintRow = ({ hint, disabled }: { hint: Hint; disabled: boolean }) => (
   </Alert>
 )
 
-// Shape of a tile's value and its caption
-const TileSkeleton = () => (
-  <>
-    <Skeleton className="h-7 w-28" />
-    <Skeleton className="h-4 w-20" />
-  </>
-)
-
-const Tile = ({
-  label,
-  corner,
-  children,
-}: {
-  label: string
-  corner?: ReactNode // Badge or icon at the top right
-  children: ReactNode
-}) => (
-  <Card className="min-w-0 gap-2 p-[18px]">
-    <div className="flex min-h-6 items-center justify-between gap-2">
-      <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-      {corner}
-    </div>
-    {children}
-  </Card>
-)
-
-const TileValue = ({
-  className,
-  title,
-  children,
-}: {
-  className?: string
-  title?: string
-  children: ReactNode
-}) => (
-  <p
-    className={cn('text-[22px] font-semibold tracking-tight', className)}
-    title={title}
-  >
-    {children}
-  </p>
-)
-
-const TileCaption = ({ children }: { children: ReactNode }) => (
-  <div className="text-[13px] text-muted-foreground">{children}</div>
-)
-
-const RESULT_BADGE: Record<
-  LastRun['result'],
-  'success' | 'warning' | 'destructive' | 'secondary'
-> = {
-  ok: 'success',
-  warning: 'warning',
-  error: 'destructive',
-  aborted: 'secondary',
-  incomplete: 'secondary',
-}
-
-const LastRunTile = ({
-  label,
-  icon: Icon,
-  run,
-  staleDays,
-  running,
-  missingLabel,
-  checkedAt,
-  children,
-}: {
-  label: string
-  icon: LucideIcon
-  run: LastRun | null | undefined
-  staleDays: number
-  // A later diff found nothing to sync: not overdue, and said so
-  checkedAt?: string | null
-  running: boolean
-  missingLabel: string // No log found, "never" or just cleaned up logs
-  children?: ReactNode
-}) => {
-  const idleIcon = <Icon className="size-4 text-muted-foreground" />
-  if (running) {
-    return (
-      <Tile label={label} corner={idleIcon}>
-        <TileValue className="flex items-center gap-2 text-blue-700">
-          <span className="ui-ping size-2 rounded-full bg-blue-600" />
-          {m.health_running_now()}
-        </TileValue>
-        {run && (
-          <TileCaption>
-            {m.health_previous_run({
-              time: formatRelativeTime(run.timestamp, getLocale()),
-              result: getResultLabel(run.result),
-            })}
-          </TileCaption>
-        )}
-        {children}
-      </Tile>
-    )
-  }
-  if (run === undefined) {
-    return (
-      <Tile label={label} corner={idleIcon}>
-        <TileSkeleton />
-      </Tile>
-    )
-  }
-  if (run === null) {
-    return (
-      <Tile label={label} corner={idleIcon}>
-        <TileValue className="text-muted-foreground">{missingLabel}</TileValue>
-        {children}
-      </Tile>
-    )
-  }
-
-  const checked =
-    checkedAt && Date.parse(checkedAt) > Date.parse(run.timestamp)
-      ? checkedAt
-      : undefined
-  const isStale = daysSince(checked ?? run.timestamp) > staleDays
-  return (
-    <Tile
-      label={label}
-      corner={
-        <Badge variant={RESULT_BADGE[run.result]}>
-          {getResultLabel(run.result)}
-        </Badge>
-      }
-    >
-      <TileValue
-        className={isStale ? 'text-orange-700' : undefined}
-        title={new Date(run.timestamp).toLocaleString()}
-      >
-        {formatRelativeTime(run.timestamp, getLocale())}
-      </TileValue>
-      <div className="flex flex-wrap items-center gap-1">
-        {isStale && <Badge variant="warning">{m.health_stale()}</Badge>}
-        {run.logFile && <LogLink logFile={run.logFile} />}
-      </div>
-      {checked && (
-        <TileCaption>
-          {m.health_nothing_to_sync({
-            time: formatRelativeTime(checked, getLocale()),
-          })}
-        </TileCaption>
-      )}
-      {children}
-    </Tile>
-  )
-}
-
-// Scrub coverage from the status: how much of the array was ever verified, and how long ago the oldest block
-const ScrubCoverage = ({
-  status,
-  keepingUp,
-  hasScrubSchedule,
-}: {
-  status: SnapRaidStatus | undefined
-  keepingUp: boolean
-  hasScrubSchedule: boolean
-}) => {
-  if (status?.scrubPercentage === undefined) return null
-  const oldestStale = oldestBlockStale(status) !== undefined
-  // Old blocks while scrubs run are a backlog being worked off, not a problem
-  const backlog = oldestStale && keepingUp
-  return (
-    <div className="space-y-1.5">
-      <div
-        className="h-1.5 rounded-full bg-muted"
-        role="progressbar"
-        aria-valuenow={status.scrubPercentage}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={m.health_scrubbed_share({
-          percent: status.scrubPercentage,
-        })}
-      >
-        <div
-          className="ui-bar ui-bar-glow h-full rounded-full bg-green-500"
-          style={{ width: `${status.scrubPercentage}%` }}
-        />
-      </div>
-      <TileCaption>
-        {m.health_scrubbed_share({ percent: status.scrubPercentage })}
-        {status.oldestScrubDays !== undefined && (
-          <>
-            {' · '}
-            <span
-              className={
-                oldestStale && !backlog ? 'font-medium text-orange-700' : ''
-              }
-            >
-              {m.health_oldest_block({ days: status.oldestScrubDays })}
-            </span>
-          </>
-        )}
-      </TileCaption>
-      {backlog && (
-        <TileCaption>
-          {m.health_scrub_backlog()}
-          {!hasScrubSchedule && (
-            <>
-              {' '}
-              <Link
-                to="/schedules"
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
-                {m.health_setup_schedule()} →
-              </Link>
-            </>
-          )}
-        </TileCaption>
-      )}
-    </div>
-  )
-}
-
 export const ArrayHealthPanel = ({
   status,
   isStatusLoading,
@@ -733,6 +129,7 @@ export const ArrayHealthPanel = ({
   onTouch,
   actionsDisabled,
   smartCritical,
+  smartWatch,
   fsDegraded,
 }: ArrayHealthPanelProps) => {
   const {
@@ -751,6 +148,7 @@ export const ArrayHealthPanel = ({
     lastScrub,
     nothingToSync,
     smartCritical,
+    smartWatch,
     fsDegraded,
   })
   const badBlocks = health === 'errors' ? (status?.badBlocks ?? 0) : 0
@@ -790,7 +188,13 @@ export const ArrayHealthPanel = ({
   }
 
   const isLoading = isStatusLoading && !status
-  const message = getHealthMessage(health, status, smartCritical, fsDegraded)
+  const message = getHealthMessage(
+    health,
+    status,
+    smartCritical,
+    smartWatch,
+    fsDegraded,
+  )
   // Problems with something to do get a notice below the job, the tile keeps the headline
   const hasNotice =
     !runningJob &&
@@ -801,6 +205,8 @@ export const ArrayHealthPanel = ({
       health === 'disk_changed' ||
       health === 'failing' ||
       health === 'fs_degraded' ||
+      health === 'scrub_failed' ||
+      health === 'watch' ||
       badBlocks > 0)
   const HealthIcon = HEALTH_STYLES[health].icon
 
@@ -841,7 +247,10 @@ export const ArrayHealthPanel = ({
               </ul>
             )}
             {message && <p>{message}</p>}
-            {health === 'failing' && (
+            {health === 'scrub_failed' && lastScrub?.logFile && (
+              <LogLink logFile={lastScrub.logFile} />
+            )}
+            {(health === 'failing' || health === 'watch') && (
               <Link
                 to="/smart"
                 className="mt-1 inline-block font-medium underline-offset-4 hover:underline"
@@ -888,7 +297,7 @@ export const ArrayHealthPanel = ({
                 >
                   {m.health_restart_sync()}
                 </Button>
-                {lastSyncFailed && lastSync && (
+                {lastSyncFailed && lastSync?.logFile && (
                   <LogLink logFile={lastSync.logFile} />
                 )}
               </div>

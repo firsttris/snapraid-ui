@@ -178,7 +178,7 @@ The wizard refuses to start when:
 
 ## Backup and restore
 
-**Backup** at the bottom of the sidebar (or in the command palette) saves everything you configured in one JSON file, e.g. to move to a new server.
+**Settings → Backup** (or *Backup* in the command palette) saves everything you configured in one JSON file, e.g. to move to a new server.
 
 **Download backup** creates `snapraid-ui-backup-YYYY-MM-DD.json` with:
 

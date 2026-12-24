@@ -580,3 +580,10 @@ code {
   --color-gray-900: oklch(21% 0.006 285.885);
   --color-gray-950: oklch(14.1% 0.005 285.823);
 }
+
+/* Messages stay above the save bar: over it they would block Save, for as long as the mouse is on them.
+   Sonner sets the offsets inline */
+body:has([data-save-bar]) [data-sonner-toaster] {
+  --offset-bottom: 5rem !important;
+  --mobile-offset-bottom: 7rem !important;
+}

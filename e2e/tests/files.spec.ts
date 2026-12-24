@@ -39,7 +39,7 @@ test('duplicates: the chosen copy stays, a copy changed since the sync is left a
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete 3 copies' }).click()
 
   await expect(page.getByText(/2 copies deleted/)).toBeVisible()
-  await expect(page.getByText('1 copies were left as they are')).toBeVisible()
+  await expect(page.getByText('1 copy was left as it is')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'd2/backup/b.jpg' })).toContainText(
     'changed since the last sync',
   )
@@ -67,7 +67,7 @@ test('protected files: search with the disks of the matches, and folders, as of 
 
   const search = page.getByLabel('Is my file protected?')
   await search.fill('HOLIDAY')
-  await expect(page.getByText('Protected: 1 files match')).toBeVisible()
+  await expect(page.getByText('Protected: 1 file matches')).toBeVisible()
   // The disk of the matches, with their size on hover
   await expect(page.getByTitle('300.0 KB')).toHaveText('d11')
   await search.fill('.')

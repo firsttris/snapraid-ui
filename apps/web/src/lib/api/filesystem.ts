@@ -1,3 +1,4 @@
+import type { ConfigVersion } from '@shared/types'
 import { API_BASE, apiFetch } from './constants'
 import { apiError } from './errors'
 
@@ -42,4 +43,17 @@ export const writeFile = async (
     body: JSON.stringify({ path, content }),
   })
   if (!response.ok) throw await apiError(response)
+}
+
+/**
+ * Earlier versions of a SnapRAID config, newest first
+ */
+export const getConfigVersions = async (
+  path: string,
+): Promise<ConfigVersion[]> => {
+  const response = await apiFetch(
+    `${API_BASE}/filesystem/versions?path=${encodeURIComponent(path)}`,
+  )
+  if (!response.ok) throw await apiError(response)
+  return response.json()
 }
