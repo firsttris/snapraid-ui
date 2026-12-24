@@ -176,7 +176,21 @@
   "diff_report_moved": "Spostati",
   "diff_report_copied": "Copiati",
   "diff_report_restored": "Ripristinati",
-  "status_modal_bad_blocks_title": "{count} blocchi danneggiati",
+  "status_modal_bad_blocks_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} blocco danneggiato",
+        "countPlural=other": "{count} blocchi danneggiati"
+      }
+    }
+  ],
   "status_modal_bad_blocks_msg": "Scrub o check hanno trovato blocchi che non corrispondono alla parità. Riparali con “Ripara (fix -e)” nella dashboard, poi verifica con scrub -p bad.",
   "status_modal_error_title": "SnapRAID segnala un errore",
   "status_modal_error_msg": "I dettagli sono nell'output qui sotto.",
@@ -330,7 +344,21 @@
   "scrub_dialog_title": "Avvia scrub",
   "scrub_dialog_intro": "Lo scrub legge dati e parità e li confronta con i checksum salvati per trovare errori silenziosi (bit rot).",
   "scrub_dialog_start": "Avvia scrub",
-  "scrub_bad_blocks_hint": "{count} blocchi dell'array sono segnati come danneggiati. Dopo la riparazione con “fix -e”, “Solo blocchi danneggiati” verifica che sia tutto a posto.",
+  "scrub_bad_blocks_hint": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} blocco dell'array è segnato come danneggiato. Dopo la riparazione con “fix -e”, “Solo blocchi danneggiati” verifica che sia tutto a posto.",
+        "countPlural=other": "{count} blocchi dell'array sono segnati come danneggiati. Dopo la riparazione con “fix -e”, “Solo blocchi danneggiati” verifica che sia tutto a posto."
+      }
+    }
+  ],
   "scrub_plan_default": "Predefinito",
   "scrub_plan_default_desc": "Verifica circa l'8% dell'array, solo blocchi non verificati da almeno 10 giorni.",
   "scrub_plan_percent": "Quantità personalizzata",
@@ -343,7 +371,21 @@
   "scrub_plan_bad_desc": "Verifica solo i blocchi segnati come danneggiati, es. dopo una riparazione.",
   "scrub_plan_full": "Completo",
   "scrub_plan_full_desc": "Verifica l'intero array. Può richiedere molte ore.",
-  "health_bad_blocks": "Trovati {count} blocchi danneggiati. «Ripara e verifica» li ripristina dalla parità e poi li verifica di nuovo, così l’errore scompare.",
+  "health_bad_blocks": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Trovato {count} blocco danneggiato. «Ripara e verifica» lo ripristina dalla parità e poi lo verifica di nuovo, così l’errore scompare.",
+        "countPlural=other": "Trovati {count} blocchi danneggiati. «Ripara e verifica» li ripristina dalla parità e poi li verifica di nuovo, così l’errore scompare."
+      }
+    }
+  ],
   "health_fix_errors": "Ripara e verifica",
   "health_scrub_bad": "Solo verifica (scrub -p bad)",
   "health_fix_errors_confirm": "SnapRAID ripristina dalla parità i blocchi segnati come danneggiati e poi li verifica di nuovo. I file interessati vengono riscritti. Continuare?",
@@ -523,9 +565,51 @@
   "smart_monitor_per_year": "all'anno",
   "smart_reason_probability": "probabilità di guasto del {percent} % all'anno",
   "smart_reason_temperature": "temperatura alta: {celsius} °C",
-  "smart_reason_reallocated": "{count} settori riallocati",
-  "smart_reason_pending": "{count} settori in sospeso (non ancora leggibili)",
-  "smart_reason_uncorrectable": "{count} settori non correggibili",
+  "smart_reason_reallocated": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} settore riallocato",
+        "countPlural=other": "{count} settori riallocati"
+      }
+    }
+  ],
+  "smart_reason_pending": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} settore in sospeso (non ancora leggibile)",
+        "countPlural=other": "{count} settori in sospeso (non ancora leggibili)"
+      }
+    }
+  ],
+  "smart_reason_uncorrectable": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} settore non correggibile",
+        "countPlural=other": "{count} settori non correggibili"
+      }
+    }
+  ],
   "smart_reason_status_fail": "il disco segnala da solo un guasto (SMART FAIL)",
   "smart_reason_status_prefail": "un valore di pre-guasto è sotto la sua soglia (SMART PREFAIL)",
   "smart_reason_status_logfail": "un valore di pre-guasto è stato sotto la sua soglia in passato (SMART LOGFAIL)",
@@ -977,11 +1061,39 @@
   "recovery_selected": "{count} selezionati",
   "recovery_restore": "Ripristina {count} file",
   "recovery_too_many": "Al massimo {max} file alla volta. Ripristinali in più parti, oppure tutti gli eliminati in una volta.",
-  "recovery_confirm_deleted": "SnapRAID recupera {count} file eliminati dalla parità, com’erano all’ultimo sync. Continuare?",
+  "recovery_confirm_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID recupera {count} file eliminato dalla parità, com’era all’ultimo sync. Continuare?",
+        "countPlural=other": "SnapRAID recupera {count} file eliminati dalla parità, com’erano all’ultimo sync. Continuare?"
+      }
+    }
+  ],
   "recovery_confirm_changed": "SnapRAID rimette la versione dell’ultimo sync per {count} file. Il contenuto attuale viene sostituito e perso. Continuare?",
   "recovery_started": "Ripristino di {count} file…",
   "server_error_restore_too_many": "Al massimo {max} file alla volta",
-  "recovery_restored": "{count} file ripristinati. Un file ripristinato sul posto può comparire ancora come modificato qui fino al prossimo sync, il suo contenuto è quello dell’ultimo sync.",
+  "recovery_restored": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} file ripristinato. Un file ripristinato sul posto può comparire ancora come modificato qui fino al prossimo sync, il suo contenuto è quello dell’ultimo sync.",
+        "countPlural=other": "{count} file ripristinati. Un file ripristinato sul posto può comparire ancora come modificato qui fino al prossimo sync, il suo contenuto è quello dell’ultimo sync."
+      }
+    }
+  ],
   "automation_ha_title": "Home Assistant",
   "automation_ha_desc": "Ogni array compare come dispositivo in Home Assistant tramite MQTT discovery: stato, ultimo sync e scrub, blocchi danneggiati, temperature e riempimento dei dischi, e pulsanti per sync e scrub.",
   "automation_ha_connected": "Connesso",
@@ -1005,8 +1117,36 @@
   "mount_suggestions_title": "Dischi rilevati",
   "mount_suggestions_size": "{size}, {free} liberi",
   "mount_suggestions_not_empty": "Non vuoto",
-  "recovery_restore_all_deleted": "Ripristina tutti i {count} eliminati",
-  "recovery_confirm_all_deleted": "SnapRAID recupera dalla parità tutti i {count} file eliminati di ogni disco, come erano all’ultimo sync (snapraid fix -m). I file modificati restano come sono. Continuare?",
+  "recovery_restore_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Ripristina il file eliminato",
+        "countPlural=other": "Ripristina tutti i {count} eliminati"
+      }
+    }
+  ],
+  "recovery_confirm_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID recupera dalla parità il file eliminato, com’era all’ultimo sync (snapraid fix -m). I file modificati restano come sono. Continuare?",
+        "countPlural=other": "SnapRAID recupera dalla parità tutti i {count} file eliminati di ogni disco, come erano all’ultimo sync (snapraid fix -m). I file modificati restano come sono. Continuare?"
+      }
+    }
+  ],
   "server_restore_ownership": "▸ SnapRAID UI ha dato a {files} file e {folders} cartelle ripristinati proprietario e permessi della cartella in cui si trovano.",
   "server_restore_ownership_failed": "▸ Non è stato possibile impostare il proprietario di {count} file o cartelle ripristinati, appartengono all’utente che esegue SnapRAID.",
   "selftest_tab": "Autotest",
@@ -1041,7 +1181,21 @@
   "selftest_about_hours": "circa {count} h",
   "selftest_at_hours": "a {hours} h",
   "selftest_hours_ago": "{count} h fa",
-  "selftest_days_ago": "{count} giorni fa",
+  "selftest_days_ago": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} giorno fa",
+        "countPlural=other": "{count} giorni fa"
+      }
+    }
+  ],
   "smart_attr_read_error_rate": "Tasso errori di lettura",
   "smart_attr_read_error_rate_desc": "Errori durante la lettura della superficie. Il valore grezzo dipende dal produttore; Seagate vi include milioni di letture, sembra allarmante ma è normale. Conta il valore normalizzato rispetto alla soglia.",
   "smart_attr_spin_up_time": "Tempo di avvio",
@@ -1166,14 +1320,72 @@
   "duplicates_keeps": "Resta",
   "duplicates_deletes": "Sarà eliminata",
   "duplicates_no_match": "Nessun duplicato corrisponde alla ricerca.",
-  "duplicates_selected": "{count} copie selezionate · libera {size}",
-  "duplicates_delete": "Elimina {count} copie",
+  "duplicates_selected": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copia selezionata · libera {size}",
+        "countPlural=other": "{count} copie selezionate · libera {size}"
+      }
+    }
+  ],
+  "duplicates_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Elimina {count} copia",
+        "countPlural=other": "Elimina {count} copie"
+      }
+    }
+  ],
   "duplicates_too_many": "Al massimo {max} copie alla volta. Pulisci a più riprese.",
   "duplicates_confirm_title": "Eliminare i duplicati?",
   "duplicates_confirm": "Elimina {count} copie ({size}); in ogni gruppo resta la copia segnata “Resta”. Una copia viene eliminata solo se lei e quella che resta sono invariate dall'ultimo sync. Fino al prossimo sync le copie eliminate si possono recuperare nella pagina Modifiche.",
-  "duplicates_deleted": "{count} copie eliminate, {size} liberati. Fino al prossimo sync si possono ancora recuperare.",
+  "duplicates_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copia eliminata, {size} liberati. Fino al prossimo sync si può ancora recuperare.",
+        "countPlural=other": "{count} copie eliminate, {size} liberati. Fino al prossimo sync si possono ancora recuperare."
+      }
+    }
+  ],
   "duplicates_open_changes": "Mostra file eliminati",
-  "duplicates_skipped": "{count} copie sono state lasciate",
+  "duplicates_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} copia è stata lasciata",
+        "countPlural=other": "{count} copie sono state lasciate"
+      }
+    }
+  ],
   "duplicates_reason_changed": "lei o la copia che resta è cambiata dall'ultimo sync, esegui prima un sync",
   "duplicates_reason_missing": "lei o la copia che resta non c'è più",
   "duplicates_reason_size": "la dimensione è diversa dall'ultimo sync",
@@ -1188,7 +1400,21 @@
   "files_summary": "{files} file · {size} protetti",
   "files_search_label": "Il mio file è protetto?",
   "files_search_placeholder": "Nome del file o parte del percorso, es. foto/2024",
-  "files_found": "Protetti: {count} file corrispondono, all'ultimo sync.",
+  "files_found": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Protetti: {count} file corrisponde, all'ultimo sync.",
+        "countPlural=other": "Protetti: {count} file corrispondono, all'ultimo sync."
+      }
+    }
+  ],
   "files_found_more": "Protetti: {count} file corrispondono, all'ultimo sync. Sono mostrati i primi {shown}.",
   "files_not_found": "Nessun file protetto corrisponde. Un file aggiunto dopo l'ultimo sync è protetto solo dopo il prossimo sync.",
   "files_open_new": "Mostra nuovi file",

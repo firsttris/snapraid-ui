@@ -103,7 +103,7 @@ test('changes', async ({ page }) => {
 test('protected files', async ({ page }) => {
   await page.goto('/files')
   await page.getByLabel('Is my file protected?').fill('holiday')
-  await expect(page.getByText(/Protected: \d+ files match/)).toBeVisible()
+  await expect(page.getByText(/Protected: \d+ files? match/)).toBeVisible()
   await page.waitForLoadState('networkidle')
   await shot(page, 'screenshots/protected-files.png')
 })

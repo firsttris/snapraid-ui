@@ -6,13 +6,13 @@
   "not_found_title": "404",
   "not_found_message": "Seite nicht gefunden",
   "not_found_go_home": "Zurück zur Startseite",
-  "commands_sync": "Synchronisieren",
-  "commands_scrub": "Prüfen",
+  "commands_sync": "Sync",
+  "commands_scrub": "Scrub",
   "commands_status": "Status",
   "commands_diff": "Unterschiede",
   "commands_smart": "SMART",
   "commands_fix": "Wiederherstellen",
-  "commands_check": "Verifizieren",
+  "commands_check": "Check",
   "commands_pool": "Pool",
   "commands_devices": "Geräte",
   "commands_list": "Dateiliste",
@@ -41,7 +41,7 @@
   "config_editor_validate": "Konfiguration validieren",
   "config_editor_validating": "Wird validiert...",
   "config_editor_unsaved_changes": "● Nicht gespeicherte Änderungen",
-  "config_editor_unsaved_confirm": "Sie haben nicht gespeicherte Änderungen. Möchten Sie wirklich schließen?",
+  "config_editor_unsaved_confirm": "Du hast nicht gespeicherte Änderungen. Wirklich verlassen?",
   "config_versions_title": "Frühere Stände",
   "config_versions_intro": "Bei jeder Änderung hier bleibt die vorherige snapraid.conf erhalten. Grüne Zeilen kommen zurück, rote verschwinden. Parität und Content-Dateien von SnapRAID bleiben unberührt.",
   "config_versions_loading": "Frühere Stände werden geladen…",
@@ -92,7 +92,7 @@
   "exclude_pattern_pattern_required": "Ausschlussmuster ist erforderlich",
   "exclude_pattern_confirm_remove": "Möchtest du das Ausschlussmuster '{pattern}' wirklich entfernen?",
   "directory_browser_up": "Hoch",
-  "log_viewer_select_log": "Wählen Sie ein Log aus",
+  "log_viewer_select_log": "Wähle ein Log aus",
   "log_viewer_download": "Herunterladen",
   "log_list_title": "Alle Logs",
   "log_list_refresh": "Aktualisieren",
@@ -115,7 +115,7 @@
   "directory_browser_no_directories": "Keine Verzeichnisse gefunden",
   "data_disk_no_disks": "Keine Daten-Disks konfiguriert",
   "parity_disk_no_disks": "Keine Parity-Disks konfiguriert",
-  "parity_disk_confirm_remove": "Sind Sie sicher, dass Sie eine Parity-Disk entfernen möchten?",
+  "parity_disk_confirm_remove": "Diese Paritätsplatte wirklich entfernen?",
   "parity_disk_filename_must_end_parity": "Parity-Dateiname muss mit .parity enden",
   "parity_disk_filename_label_tooltip": "muss mit .parity enden",
   "parity_disk_next_level": "Wird als {keyword} hinzugefügt – jede weitere Parity-Stufe schützt vor einem zusätzlichen Festplattenausfall.",
@@ -128,7 +128,7 @@
   "pool_section_title": "Pooling",
   "pool_directory_label": "Pool-Verzeichnis",
   "pool_directory_placeholder": "/pool",
-  "pool_directory_help": "Virtuelles Ansichtsverzeichnis für alle Dateien in Ihrem Array mittels symbolischer Links",
+  "pool_directory_help": "Virtuelles Ansichtsverzeichnis für alle Dateien in deinem Array mittels symbolischer Links",
   "pool_directory_browse": "Verzeichnisse durchsuchen",
   "pool_select_directory": "Pool-Verzeichnis auswählen",
   "pool_no_pool_configured": "Kein Pool-Verzeichnis konfiguriert",
@@ -136,7 +136,7 @@
   "disk_manager_loading": "Lade Disk-Konfiguration...",
   "disk_manager_load_failed": "Fehler beim Laden der Disk-Konfiguration",
   "output_console_title": "Ausgabe",
-  "output_console_no_output": "Noch keine Ausgabe. Führen Sie einen Befehl aus, um Ergebnisse zu sehen.",
+  "output_console_no_output": "Noch keine Ausgabe. Starte einen Befehl, um Ergebnisse zu sehen.",
   "smart_monitor_refresh": "SMART-Daten aktualisieren",
   "smart_monitor_last_updated": "Zuletzt aktualisiert",
   "smart_monitor_critical_message": "Diese Platten zeigen Ausfallzeichen und sollten bald ersetzt werden:",
@@ -176,7 +176,21 @@
   "diff_report_moved": "Verschoben",
   "diff_report_copied": "Kopiert",
   "diff_report_restored": "Wiederhergestellt",
-  "status_modal_bad_blocks_title": "{count} fehlerhafte Blöcke",
+  "status_modal_bad_blocks_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fehlerhafter Block",
+        "countPlural=other": "{count} fehlerhafte Blöcke"
+      }
+    }
+  ],
   "status_modal_bad_blocks_msg": "Scrub oder Check haben Blöcke gefunden, die nicht zur Parität passen. Mit „Reparieren (fix -e)“ im Dashboard reparieren und danach mit scrub -p bad erneut prüfen.",
   "status_modal_error_title": "SnapRAID meldet einen Fehler",
   "status_modal_error_msg": "Details stehen in der Ausgabe unten.",
@@ -330,7 +344,21 @@
   "scrub_dialog_title": "Scrub starten",
   "scrub_dialog_intro": "Scrub liest Daten und Parität und vergleicht sie mit den gespeicherten Prüfsummen, um stille Fehler (Bitrot) zu finden.",
   "scrub_dialog_start": "Scrub starten",
-  "scrub_bad_blocks_hint": "Im Array sind {count} fehlerhafte Blöcke markiert. Nach einer Reparatur mit „fix -e“ prüft „Nur fehlerhafte Blöcke“, ob alles behoben ist.",
+  "scrub_bad_blocks_hint": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Im Array ist {count} fehlerhafter Block markiert. Nach einer Reparatur mit „fix -e“ prüft „Nur fehlerhafte Blöcke“, ob alles behoben ist.",
+        "countPlural=other": "Im Array sind {count} fehlerhafte Blöcke markiert. Nach einer Reparatur mit „fix -e“ prüft „Nur fehlerhafte Blöcke“, ob alles behoben ist."
+      }
+    }
+  ],
   "scrub_plan_default": "Standard",
   "scrub_plan_default_desc": "Prüft rund 8 % des Arrays, nur Blöcke, die seit mindestens 10 Tagen nicht geprüft wurden.",
   "scrub_plan_percent": "Eigener Anteil",
@@ -343,7 +371,21 @@
   "scrub_plan_bad_desc": "Prüft nur als fehlerhaft markierte Blöcke, z. B. nach einer Reparatur.",
   "scrub_plan_full": "Komplett",
   "scrub_plan_full_desc": "Prüft das gesamte Array. Kann viele Stunden dauern.",
-  "health_bad_blocks": "{count} fehlerhafte Blöcke gefunden. „Reparieren und prüfen“ stellt sie aus der Parität wieder her und prüft sie danach erneut, dann verschwindet der Fehler.",
+  "health_bad_blocks": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fehlerhafter Block gefunden. „Reparieren und prüfen“ stellt ihn aus der Parität wieder her und prüft ihn danach erneut, dann verschwindet der Fehler.",
+        "countPlural=other": "{count} fehlerhafte Blöcke gefunden. „Reparieren und prüfen“ stellt sie aus der Parität wieder her und prüft sie danach erneut, dann verschwindet der Fehler."
+      }
+    }
+  ],
   "health_fix_errors": "Reparieren und prüfen",
   "health_scrub_bad": "Nur prüfen (scrub -p bad)",
   "health_fix_errors_confirm": "SnapRAID stellt die als fehlerhaft markierten Blöcke aus der Parität wieder her und prüft sie danach erneut. Betroffene Dateien werden dabei neu geschrieben. Fortfahren?",
@@ -495,7 +537,7 @@
   "schedules_scrub_percent_summary": "{percent} %, älter als {days} Tage",
   "schedules_skip_recovery": "Eine Platte wird gerade ersetzt, geplante Jobs pausieren.",
   "replace_disk_steps_title": "Ablauf laut SnapRAID-Handbuch",
-  "check_dialog_title": "Daten verifizieren",
+  "check_dialog_title": "Check starten",
   "check_dialog_intro": "Liest die Dateien und vergleicht sie mit den Hashes vom letzten Sync. Dabei wird nichts verändert, gefundene Fehler lassen sich danach mit Fix reparieren.",
   "check_mode_audit": "Nur Dateien (schneller)",
   "check_mode_audit_desc": "Prüft die Daten gegen ihre Hashes, ohne die Parität zu lesen. Findet beschädigte Dateien.",
@@ -503,7 +545,7 @@
   "check_mode_full_desc": "Liest zusätzlich die Parität und zeigt so, welche Fehler ein Fix reparieren kann. Dauert deutlich länger.",
   "check_dialog_disks": "Platten",
   "check_dialog_job_hint": "Läuft als normaler Job mit Fortschritt und lässt sich jederzeit abbrechen. Der Bericht steht bereit, sobald er fertig ist.",
-  "check_dialog_start": "Prüfung starten",
+  "check_dialog_start": "Check starten",
   "check_show_report": "Bericht anzeigen",
   "commands_dup": "Duplikate",
   "commands_desc_dup": "Dateien mit identischem Inhalt finden",
@@ -523,9 +565,51 @@
   "smart_monitor_per_year": "pro Jahr",
   "smart_reason_probability": "Ausfallwahrscheinlichkeit {percent} % pro Jahr",
   "smart_reason_temperature": "zu warm mit {celsius} °C",
-  "smart_reason_reallocated": "{count} reallozierte Sektoren",
-  "smart_reason_pending": "{count} ausstehende Sektoren (noch nicht lesbar)",
-  "smart_reason_uncorrectable": "{count} nicht korrigierbare Sektoren",
+  "smart_reason_reallocated": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} reallozierter Sektor",
+        "countPlural=other": "{count} reallozierte Sektoren"
+      }
+    }
+  ],
+  "smart_reason_pending": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ausstehender Sektor (noch nicht lesbar)",
+        "countPlural=other": "{count} ausstehende Sektoren (noch nicht lesbar)"
+      }
+    }
+  ],
+  "smart_reason_uncorrectable": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} nicht korrigierbarer Sektor",
+        "countPlural=other": "{count} nicht korrigierbare Sektoren"
+      }
+    }
+  ],
   "smart_reason_status_fail": "die Platte meldet selbst einen Defekt (SMART FAIL)",
   "smart_reason_status_prefail": "ein Frühwarnwert liegt unter seinem Grenzwert (SMART PREFAIL)",
   "smart_reason_status_logfail": "ein Frühwarnwert lag früher unter seinem Grenzwert (SMART LOGFAIL)",
@@ -596,7 +680,21 @@
   "log_running": "Läuft",
   "log_live": "Live",
   "log_delete_label": "{filename} löschen",
-  "log_list_count": "{count} Logs",
+  "log_list_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Log",
+        "countPlural=other": "{count} Logs"
+      }
+    }
+  ],
   "log_list_count_filtered": "{shown} von {total}",
   "log_list_no_matches": "Keine passenden Logs",
   "log_list_no_matches_hint": "Anderen Suchbegriff oder Filter versuchen.",
@@ -975,13 +1073,83 @@
   "recovery_col_disk": "Platte",
   "recovery_more": "… und {count} weitere, grenze die Liste mit der Suche ein",
   "recovery_selected": "{count} ausgewählt",
-  "recovery_restore": "{count} Dateien wiederherstellen",
+  "recovery_restore": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei wiederherstellen",
+        "countPlural=other": "{count} Dateien wiederherstellen"
+      }
+    }
+  ],
   "recovery_too_many": "Höchstens {max} Dateien auf einmal. Stelle sie in Teilen wieder her, oder alle gelöschten auf einmal.",
-  "recovery_confirm_deleted": "SnapRAID holt {count} gelöschte Dateien aus der Parität zurück, so wie sie beim letzten Sync waren. Fortfahren?",
-  "recovery_confirm_changed": "SnapRAID setzt {count} Dateien auf die Fassung vom letzten Sync zurück. Ihr jetziger Inhalt wird ersetzt und geht verloren. Fortfahren?",
-  "recovery_started": "Stelle {count} Dateien wieder her…",
+  "recovery_confirm_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID holt {count} gelöschte Datei aus der Parität zurück, so wie sie beim letzten Sync war. Fortfahren?",
+        "countPlural=other": "SnapRAID holt {count} gelöschte Dateien aus der Parität zurück, so wie sie beim letzten Sync waren. Fortfahren?"
+      }
+    }
+  ],
+  "recovery_confirm_changed": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID setzt {count} Datei auf die Fassung vom letzten Sync zurück. Ihr jetziger Inhalt wird ersetzt und geht verloren. Fortfahren?",
+        "countPlural=other": "SnapRAID setzt {count} Dateien auf die Fassung vom letzten Sync zurück. Ihr jetziger Inhalt wird ersetzt und geht verloren. Fortfahren?"
+      }
+    }
+  ],
+  "recovery_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Stelle {count} Datei wieder her…",
+        "countPlural=other": "Stelle {count} Dateien wieder her…"
+      }
+    }
+  ],
   "server_error_restore_too_many": "Höchstens {max} Dateien auf einmal",
-  "recovery_restored": "{count} Dateien wiederhergestellt. Eine an Ort und Stelle zurückgesetzte Datei kann hier bis zum nächsten Sync noch als geändert erscheinen, ihr Inhalt ist der vom letzten Sync.",
+  "recovery_restored": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei wiederhergestellt. Eine an Ort und Stelle zurückgesetzte Datei kann hier bis zum nächsten Sync noch als geändert erscheinen, ihr Inhalt ist der vom letzten Sync.",
+        "countPlural=other": "{count} Dateien wiederhergestellt. Eine an Ort und Stelle zurückgesetzte Datei kann hier bis zum nächsten Sync noch als geändert erscheinen, ihr Inhalt ist der vom letzten Sync."
+      }
+    }
+  ],
   "automation_ha_title": "Home Assistant",
   "automation_ha_desc": "Jedes Array erscheint per MQTT-Discovery als Gerät in Home Assistant: Zustand, letzter Sync und Scrub, fehlerhafte Blöcke, Temperaturen und Füllstand der Platten sowie Buttons für Sync und Scrub.",
   "automation_ha_connected": "Verbunden",
@@ -1005,8 +1173,36 @@
   "mount_suggestions_title": "Erkannte Platten",
   "mount_suggestions_size": "{size}, {free} frei",
   "mount_suggestions_not_empty": "Nicht leer",
-  "recovery_restore_all_deleted": "Alle {count} gelöschten wiederherstellen",
-  "recovery_confirm_all_deleted": "SnapRAID holt alle {count} gelöschten Dateien aller Platten aus der Parität zurück, so wie sie beim letzten Sync waren (snapraid fix -m). Geänderte Dateien bleiben, wie sie sind. Fortfahren?",
+  "recovery_restore_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Gelöschte Datei wiederherstellen",
+        "countPlural=other": "Alle {count} gelöschten wiederherstellen"
+      }
+    }
+  ],
+  "recovery_confirm_all_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "SnapRAID holt die gelöschte Datei aus der Parität zurück, so wie sie beim letzten Sync war (snapraid fix -m). Geänderte Dateien bleiben, wie sie sind. Fortfahren?",
+        "countPlural=other": "SnapRAID holt alle {count} gelöschten Dateien aller Platten aus der Parität zurück, so wie sie beim letzten Sync waren (snapraid fix -m). Geänderte Dateien bleiben, wie sie sind. Fortfahren?"
+      }
+    }
+  ],
   "server_restore_ownership": "▸ SnapRAID UI hat {files} wiederhergestellten Dateien und {folders} Ordnern Besitzer und Rechte des Ordners gegeben, in dem sie liegen.",
   "server_restore_ownership_failed": "▸ Bei {count} wiederhergestellten Dateien oder Ordnern ließ sich der Besitzer nicht setzen, sie gehören dem Benutzer, der SnapRAID ausführt.",
   "selftest_tab": "Selbsttest",
@@ -1041,7 +1237,21 @@
   "selftest_about_hours": "ca. {count} Std.",
   "selftest_at_hours": "bei {hours} Std.",
   "selftest_hours_ago": "vor {count} Std.",
-  "selftest_days_ago": "vor {count} Tagen",
+  "selftest_days_ago": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "vor {count} Tag",
+        "countPlural=other": "vor {count} Tagen"
+      }
+    }
+  ],
   "smart_attr_read_error_rate": "Lesefehlerrate",
   "smart_attr_read_error_rate_desc": "Fehler beim Lesen der Oberfläche. Der Rohwert ist herstellerabhängig; Seagate packt darin Millionen Lesevorgänge zusammen, das sieht bedrohlich aus, ist aber normal. Aussagekräftig ist der normierte Wert im Vergleich zur Grenze.",
   "smart_attr_spin_up_time": "Anlaufzeit",
@@ -1140,8 +1350,37 @@
   "changes_none_other": "Seit dem letzten Sync wurde keine Datei verschoben oder kopiert.",
   "changes_added_hint": "Diese Dateien sind noch nicht geschützt: Fällt eine Platte vor dem nächsten Sync aus, lassen sie sich nicht wiederherstellen.",
   "changes_other_hint": "Gleicher Inhalt unter neuem Namen oder an zweiter Stelle. Der nächste Sync übernimmt sie, ohne die Parität für den Inhalt neu zu berechnen.",
-  "changes_folder_total": "{count} Dateien",
-  "changes_folder_total_size": "{count} Dateien · {size}",
+  "changes_folder_total": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei",
+        "countPlural=other": "{count} Dateien"
+      }
+    }
+  ],
+  "changes_folder_total_size": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei · {size}",
+        "countPlural=other": "{count} Dateien · {size}"
+      }
+    }
+  ],
   "changes_col_size": "Größe",
   "changes_col_kind": "Art",
   "changes_kind_moved": "Verschoben",
@@ -1166,14 +1405,72 @@
   "duplicates_keeps": "Bleibt",
   "duplicates_deletes": "Wird gelöscht",
   "duplicates_no_match": "Kein Duplikat passt zur Suche.",
-  "duplicates_selected": "{count} Kopien ausgewählt · gibt {size} frei",
-  "duplicates_delete": "{count} Kopien löschen",
+  "duplicates_selected": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Kopie ausgewählt · gibt {size} frei",
+        "countPlural=other": "{count} Kopien ausgewählt · gibt {size} frei"
+      }
+    }
+  ],
+  "duplicates_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Kopie löschen",
+        "countPlural=other": "{count} Kopien löschen"
+      }
+    }
+  ],
   "duplicates_too_many": "Höchstens {max} Kopien auf einmal. Räume in Teilen auf.",
   "duplicates_confirm_title": "Duplikate löschen?",
   "duplicates_confirm": "Löscht {count} Kopien ({size}); in jeder Gruppe bleibt die mit „Bleibt“ markierte Kopie. Eine Kopie wird nur gelöscht, solange sie und die bleibende seit dem letzten Sync unverändert sind. Bis zum nächsten Sync lassen sich gelöschte Kopien auf der Seite Änderungen zurückholen.",
-  "duplicates_deleted": "{count} Kopien gelöscht, {size} freigegeben. Bis zum nächsten Sync lassen sie sich noch zurückholen.",
+  "duplicates_deleted": [
+    {
+      "declarations": [
+        "input count",
+        "input size",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Kopie gelöscht, {size} freigegeben. Bis zum nächsten Sync lässt sie sich noch zurückholen.",
+        "countPlural=other": "{count} Kopien gelöscht, {size} freigegeben. Bis zum nächsten Sync lassen sie sich noch zurückholen."
+      }
+    }
+  ],
   "duplicates_open_changes": "Gelöschte Dateien anzeigen",
-  "duplicates_skipped": "{count} Kopien wurden nicht gelöscht",
+  "duplicates_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Kopie wurde nicht gelöscht",
+        "countPlural=other": "{count} Kopien wurden nicht gelöscht"
+      }
+    }
+  ],
   "duplicates_reason_changed": "sie oder die bleibende Kopie hat sich seit dem letzten Sync geändert, erst syncen",
   "duplicates_reason_missing": "sie oder die bleibende Kopie ist nicht mehr da",
   "duplicates_reason_size": "ihre Größe weicht vom letzten Sync ab",
@@ -1188,7 +1485,21 @@
   "files_summary": "{files} Dateien · {size} geschützt",
   "files_search_label": "Ist meine Datei geschützt?",
   "files_search_placeholder": "Dateiname oder Teil des Pfads, z. B. fotos/2024",
-  "files_found": "Geschützt: {count} Dateien passen, Stand letzter Sync.",
+  "files_found": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Geschützt: {count} Datei passt, Stand letzter Sync.",
+        "countPlural=other": "Geschützt: {count} Dateien passen, Stand letzter Sync."
+      }
+    }
+  ],
   "files_found_more": "Geschützt: {count} Dateien passen, Stand letzter Sync. Die ersten {shown} werden angezeigt.",
   "files_not_found": "Keine geschützte Datei passt. Eine seit dem letzten Sync hinzugekommene Datei ist erst nach dem nächsten Sync geschützt.",
   "files_open_new": "Neue Dateien anzeigen",

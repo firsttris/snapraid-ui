@@ -70,9 +70,9 @@ test('undelete: Changes in the sidebar brings back all deleted files from parity
   await page.getByRole('navigation', { name: 'Files' }).getByRole('link', { name: 'Changes' }).click()
   await expect(page.getByRole('tab', { name: /Deleted\s*1/ })).toHaveAttribute('aria-selected', 'true')
 
-  await page.getByRole('button', { name: 'Restore all 1 deleted' }).click()
+  await page.getByRole('button', { name: 'Restore the deleted file' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('snapraid fix -m')
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore all 1 deleted' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore the deleted file' }).click()
 
   await app.expectFinished('Restore')
   expect((await array.readFile('d2', 'movies/trailer.mkv')).equals(original)).toBe(true)
