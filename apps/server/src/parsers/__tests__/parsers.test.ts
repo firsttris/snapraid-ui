@@ -64,6 +64,20 @@ test("parseStatusOutput - bad blocks after scrub", () => {
   expect(status.scrubPercentage).toEqual(98);
 });
 
+test("parseStatusOutput - a synced disk without a data line in snapraid.conf", () => {
+  // stderr of `status` (SnapRAID 15.3)
+  const status = parseStatusOutput([
+    "msg:fatal: Error decoding '/p/snapraid.content' at offset 62",
+    "msg:fatal: The CRC of the file is correct!",
+    "msg:fatal: Disk 'd2' with uuid '1f0c-22' not present in the configuration file!",
+    "msg:fatal: If you have removed it from the configuration file, please restore it",
+  ].join("\n"));
+
+  expect(status.unconfiguredDisk).toEqual("d2");
+  expect(status.hasErrors).toEqual(true);
+  expect(parseStatusOutput(fixture("status-bad.log")).unconfiguredDisk).toEqual(undefined);
+});
+
 test("parseStatusOutput - diff summary", () => {
   const status = parseStatusOutput(fixture("diff.log"));
 

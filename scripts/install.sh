@@ -20,6 +20,8 @@ DATA_DIR=/var/lib/snapraid-ui
 UNIT=/etc/systemd/system/snapraid-ui.service
 # Built from source when the host has no SnapRAID 14+; the version the image ships (docker/Dockerfile)
 SNAPRAID_VERSION=15.3
+# The last release that builds with an older compiler: 15.3 needs GCC 11 on x86, GCC 9 on ARM
+SNAPRAID_OLD_GCC_VERSION=15.2
 SNAPRAID_MIN_MAJOR=14
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
@@ -87,6 +89,16 @@ snapraid_major() {
   "$1" --version 2>/dev/null | head -n 1 | sed -n 's/.* v\([0-9][0-9]*\)\..*/\1/p'
 }
 
+# Whether gcc is too old for SNAPRAID_VERSION, as on Debian 11 or Ubuntu 20.04
+gcc_too_old() {
+  case "$(uname -m)" in
+    x86_64 | amd64) min=11 ;;
+    *) min=9 ;;
+  esac
+  gcc_major=$(gcc -dumpversion 2>/dev/null | cut -d. -f1)
+  [ -n "$gcc_major" ] && [ "$gcc_major" -lt "$min" ]
+}
+
 # The SnapRAID to use: one on the host when it is new enough, otherwise built from source
 ensure_snapraid() {
   checked=""
@@ -102,7 +114,6 @@ ensure_snapraid() {
     [ -n "$major" ] && say "$candidate is SnapRAID $major.x, SnapRAID UI needs $SNAPRAID_MIN_MAJOR.0 or newer"
   done
 
-  say "Building SnapRAID $SNAPRAID_VERSION from source into /usr/local/bin"
   if ! has gcc || ! has make; then
     case "$PKG" in
       apt) pkg_install gcc make libc6-dev ;;
@@ -113,18 +124,24 @@ ensure_snapraid() {
       *) die "gcc and make are needed to build SnapRAID; install them, or SnapRAID $SNAPRAID_MIN_MAJOR+ yourself" ;;
     esac
   fi
+  version=$SNAPRAID_VERSION
+  if gcc_too_old; then
+    version=$SNAPRAID_OLD_GCC_VERSION
+    warn "SnapRAID $SNAPRAID_VERSION needs a newer compiler than GCC $gcc_major, building SnapRAID $version instead"
+  fi
+  say "Building SnapRAID $version from source into /usr/local/bin"
   # Not in /tmp, which is often mounted noexec: configure runs the programs it compiles
   mkdir -p /usr/local/src
   src=$(mktemp -d /usr/local/src/snapraid-build.XXXXXX)
   trap 'cleanup' EXIT
-  fetch "https://github.com/amadvance/snapraid/releases/download/v$SNAPRAID_VERSION/snapraid-$SNAPRAID_VERSION.tar.gz" "$src/snapraid.tar.gz"
+  fetch "https://github.com/amadvance/snapraid/releases/download/v$version/snapraid-$version.tar.gz" "$src/snapraid.tar.gz"
   tar -xzf "$src/snapraid.tar.gz" -C "$src"
-  (cd "$src/snapraid-$SNAPRAID_VERSION" && ./configure >/dev/null && make -j"$(nproc 2>/dev/null || echo 2)" >/dev/null)
+  (cd "$src/snapraid-$version" && ./configure >/dev/null && make -j"$(nproc 2>/dev/null || echo 2)" >/dev/null)
   if [ -e /usr/local/bin/snapraid ]; then
     mv -f /usr/local/bin/snapraid /usr/local/bin/snapraid.old
     say "Kept the old /usr/local/bin/snapraid as /usr/local/bin/snapraid.old"
   fi
-  install -m 0755 "$src/snapraid-$SNAPRAID_VERSION/snapraid" /usr/local/bin/snapraid
+  install -m 0755 "$src/snapraid-$version/snapraid" /usr/local/bin/snapraid
   rm -rf "$src"
   SNAPRAID_BIN=/usr/local/bin/snapraid
 }

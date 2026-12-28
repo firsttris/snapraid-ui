@@ -243,6 +243,8 @@
   "health_scrub_failed_msg": "The parity is complete, but the last scrub ended with an error. The log says why.",
   "health_errors": "Errors found",
   "health_errors_msg": "SnapRAID reports bad blocks. Check the details and run a fix if needed.",
+  "health_unconfigured_disk": "Disk {disk} is no longer in snapraid.conf, but parity still covers its files, so SnapRAID does not run. Put its data line back. To take the disk out of the array, use Remove on the configuration page afterwards.",
+  "health_open_config": "Open configuration",
   "health_busy": "Job running",
   "health_busy_msg": "SnapRAID is busy right now. The status is updated once the running job has finished.",
   "health_busy_stale": "A job is running. Showing the status from {time}.",

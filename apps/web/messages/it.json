@@ -229,6 +229,8 @@
   "health_scrub_failed_msg": "La parità è completa, ma l'ultimo scrub è terminato con un errore. Il motivo è nel log.",
   "health_errors": "Errori trovati",
   "health_errors_msg": "SnapRAID segnala blocchi danneggiati. Controlla i dettagli ed esegui un fix se necessario.",
+  "health_unconfigured_disk": "Il disco {disk} non è più in snapraid.conf, ma la parità protegge ancora i suoi file, quindi SnapRAID non viene eseguito. Reinserisci la sua riga data. Per togliere il disco dall'array, usa poi Rimuovi nella pagina di configurazione.",
+  "health_open_config": "Apri configurazione",
   "health_busy": "Job in corso",
   "health_busy_msg": "SnapRAID è occupato. Lo stato si aggiorna quando il job in corso è terminato.",
   "health_busy_stale": "Un job è in corso. Stato visualizzato: {time}.",

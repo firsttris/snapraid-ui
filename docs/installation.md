@@ -129,7 +129,7 @@ curl -fsSL https://github.com/firsttris/snapraid-ui/releases/latest/download/ins
 It does the following and prints the address and the login at the end:
 
 1. Downloads `snapraid-ui-linux-<arch>` from the release, checks it against `SHA256SUMS` and installs it as `/usr/local/bin/snapraid-ui`.
-2. Looks for **SnapRAID 14 or newer** (`/usr/local/bin/snapraid`, then `snapraid` in the `PATH`). If there is none, or only an older one such as the 12.x most distributions ship, it builds SnapRAID 15.3 from the official release into `/usr/local/bin/snapraid` (installing `gcc` and `make` when missing; an older `/usr/local/bin/snapraid` is kept as `snapraid.old`).
+2. Looks for **SnapRAID 14 or newer** (`/usr/local/bin/snapraid`, then `snapraid` in the `PATH`). If there is none, or only an older one such as the 12.x most distributions ship, it builds SnapRAID 15.3 from the official release into `/usr/local/bin/snapraid` (installing `gcc` and `make` when missing; an older `/usr/local/bin/snapraid` is kept as `snapraid.old`). SnapRAID 15.3 needs GCC 11 or newer (GCC 9 on ARM); with an older compiler, as on Debian 11 or Ubuntu 20.04, the installer builds SnapRAID 15.2 instead.
 3. Installs `smartmontools` with the package manager when `smartctl` is missing.
 4. Writes the settings to `/etc/snapraid-ui/snapraid-ui.env` on the first install: port 3000, the data directory `/var/lib/snapraid-ui`, the SnapRAID binary, and a login `admin` with a random password.
 5. Sets up `snapraid-ui.service`, which runs as root (SnapRAID reads and writes your disks, `smartctl` needs the devices), starts it and waits until it answers.

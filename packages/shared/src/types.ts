@@ -105,6 +105,7 @@ export interface SnapRaidStatus {
   scrubHistory?: ScrubHistoryPoint[]; // Scrub history chart data
   zeroSubsecondFiles?: number; // Files with a zero sub-second timestamp, fixed by `touch`
   diskIssues?: DiskIssue[]; // Disks that do not look like the ones in the content file
+  unconfiguredDisk?: string; // Disk of the content file without a `data` line in snapraid.conf, SnapRAID refuses to run
   rawOutput: string;
 }
 

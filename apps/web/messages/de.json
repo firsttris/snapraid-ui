@@ -229,6 +229,8 @@
   "health_scrub_failed_msg": "Die Parität ist vollständig, aber der letzte Scrub endete mit einem Fehler. Warum, steht im Log.",
   "health_errors": "Fehler gefunden",
   "health_errors_msg": "SnapRAID meldet fehlerhafte Blöcke. Details prüfen und ggf. Fix ausführen.",
+  "health_unconfigured_disk": "Die Platte {disk} steht nicht mehr in der snapraid.conf, ihre Dateien sind aber noch in der Parität, deshalb läuft SnapRAID nicht. Trage ihre data-Zeile wieder ein. Um die Platte aus dem Array zu nehmen, nutze danach Entfernen auf der Konfigurationsseite.",
+  "health_open_config": "Konfiguration öffnen",
   "health_busy": "Job läuft",
   "health_busy_msg": "SnapRAID ist gerade beschäftigt. Der Status wird aktualisiert, sobald der laufende Job fertig ist.",
   "health_busy_stale": "Ein Job läuft. Angezeigt wird der Stand von {time}.",

@@ -196,7 +196,9 @@ export const getHealthMessage = (
     case 'disk_changed':
       return m.health_disk_changed_msg()
     case 'errors':
-      return m.health_errors_msg()
+      return status?.unconfiguredDisk
+        ? m.health_unconfigured_disk({ disk: status.unconfiguredDisk })
+        : m.health_errors_msg()
     case 'failing':
       return m.health_failing_msg({ disks: smartCritical.join(', ') })
     case 'fs_degraded':

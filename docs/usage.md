@@ -92,7 +92,7 @@ The *Array health* card can show these states, the most urgent one wins:
 | *Disk failing* | SMART rates a disk as critical, for example a failing pre-failure attribute or a high failure probability. See [SMART & disk health](smart.md) |
 | *Disk changed* | A disk is on another filesystem than at the last sync (its UUID changed). Expected after replacing a disk, the next sync records the new one; otherwise check that the right disk is mounted |
 | *Sync incomplete* | Blocks without parity (an interrupted sync), or the last sync did not succeed |
-| *Errors found* | SnapRAID reports bad blocks or another error |
+| *Errors found* | SnapRAID reports bad blocks or another error. If a disk was taken out of `snapraid.conf` by hand while parity still covers its files, the notice names it, see [Troubleshooting](troubleshooting.md#a-disk-is-no-longer-in-snapraidconf) |
 | *Job running* | SnapRAID is busy; the status is updated when the job has finished |
 | *Status unknown* | The status could not be read, for example because no sync has run yet |
 

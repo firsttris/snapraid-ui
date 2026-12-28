@@ -112,6 +112,13 @@ const parseScrubHistory = (tags: LogTag[], totalBlocks: number): ScrubHistoryPoi
 };
 
 /**
+ * The disk SnapRAID misses in snapraid.conf. It stops at the first one; since 15.3 also when the
+ * disk shares its UUID with another one (btrfs subvolumes), which ended in an internal error before
+ */
+const parseUnconfiguredDisk = (output: string): string | undefined =>
+  output.match(/^msg:fatal: Disk '(.+)' with uuid '.*' not present in the configuration file!/m)?.[1];
+
+/**
  * Parse SnapRAID structured log output of `status` (and `diff`)
  * @param output structured log (`--log ">&2"` output or log file content)
  * @param rawOutput human readable output to attach, defaults to `output`
@@ -150,5 +157,6 @@ export const parseStatusOutput = (output: string, rawOutput: string = output): S
     zeroSubsecondFiles: toInt(summary.get('zerosubsecond_file_count')),
     ...diffStats,
     freeSpaceGB: totals.totalFreeGB,
+    unconfiguredDisk: parseUnconfiguredDisk(output),
   };
 };

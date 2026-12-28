@@ -76,6 +76,12 @@ Another SnapRAID process holds the lock on the array, but it was not started by 
 
 The check report reads the log of the last `check`. Run a check first.
 
+### A disk is no longer in snapraid.conf
+
+SnapRAID reports *Disk 'd2' … not present in the configuration file* and every command stops: the `data` line of a disk was deleted by hand, but parity still covers its files. Put the line back on the [configuration page](disks.md) (*Earlier versions* restores the file from before the change). To take the disk out of the array, follow [Removing a data disk](disks.md#removing-a-data-disk) instead.
+
+If two disks share a filesystem UUID, such as btrfs subvolumes, SnapRAID before 15.3 ended with an *Internal inconsistency* error instead of this message.
+
 ## Safety stops
 
 SnapRAID refuses to run when it looks like data loss. The dashboard explains the reason and offers a confirmed run with the matching switch:

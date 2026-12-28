@@ -187,6 +187,8 @@ export const useWriteFile = (
       queryClient.invalidateQueries({
         queryKey: queryKeys.snapraidConfig(variables.path),
       })
+      // SnapRAID may accept or refuse the array now
+      queryClient.invalidateQueries({ queryKey: queryKeys.status })
     },
     ...options,
   })

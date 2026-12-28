@@ -1,7 +1,8 @@
 // Changing the array on its configuration page: SnapRAID UI writes snapraid.conf, SnapRAID picks it up
 import { mkdir, readFile } from 'node:fs/promises'
 import { createArray } from '../harness/array'
-import { expect, test } from '../harness/fixtures'
+import { API_URL } from '../harness/env'
+import { expect, expectHealth, test } from '../harness/fixtures'
 
 test('a data disk added on the configuration page is protected by the next sync', async ({ page, app }) => {
   const array = await createArray('config')
@@ -70,4 +71,27 @@ test('arrays are managed in one place and edited on their page', async ({ page, 
   await page.getByRole('dialog', { name: 'Manage arrays' }).getByRole('button', { name: 'Set up a new array' }).click()
   await expect(page).toHaveURL(/\/setup\?start=new$/)
   await expect(page.getByRole('button', { name: 'Add existing configuration' })).toHaveCount(0)
+})
+
+test('a synced disk whose data line was deleted is named on the dashboard', async ({ page, app }) => {
+  const array = await createArray('unconfigured')
+  await app.addArray(array, 'Unconfigured')
+  const config = await readFile(array.configPath, 'utf8')
+  await app.api.post(`${API_URL}/filesystem/write`, {
+    data: { path: array.storedPath, content: config.replace(/^data d2 .*\n/m, '') },
+  })
+
+  await page.goto('/')
+  await expect(page.getByText('Disk d2 is no longer in snapraid.conf')).toBeVisible()
+  await expect(page.getByText('SnapRAID reports bad blocks')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open configuration' }).click()
+  await expect(page).toHaveURL(/\/array$/)
+
+  // Restoring the version from before brings the line back, and the dashboard follows at once
+  await page.getByRole('button', { name: 'Earlier versions' }).click()
+  await page.getByTestId('config-version').first().getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText('Earlier version restored')).toBeVisible()
+  expect(await readFile(array.configPath, 'utf8')).toBe(config)
+  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await expectHealth(page, 'All good')
 })

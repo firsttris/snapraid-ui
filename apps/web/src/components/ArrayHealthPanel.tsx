@@ -153,6 +153,9 @@ export const ArrayHealthPanel = ({
   })
   const badBlocks = health === 'errors' ? (status?.badBlocks ?? 0) : 0
 
+  const unconfiguredDisk =
+    health === 'errors' ? status?.unconfiguredDisk : undefined
+
   // Overdue runs are the reason for 'attention', so they go into its notice
   const overdue: Hint[] = []
   if (health === 'attention' && syncOverdue !== undefined) {
@@ -207,6 +210,7 @@ export const ArrayHealthPanel = ({
       health === 'fs_degraded' ||
       health === 'scrub_failed' ||
       health === 'watch' ||
+      !!unconfiguredDisk ||
       badBlocks > 0)
   const HealthIcon = HEALTH_STYLES[health].icon
 
@@ -256,6 +260,14 @@ export const ArrayHealthPanel = ({
                 className="mt-1 inline-block font-medium underline-offset-4 hover:underline"
               >
                 {m.health_smart_details()} →
+              </Link>
+            )}
+            {unconfiguredDisk && (
+              <Link
+                to="/array"
+                className="mt-1 inline-block font-medium underline-offset-4 hover:underline"
+              >
+                {m.health_open_config()} →
               </Link>
             )}
             {overdue.map((hint) => (
