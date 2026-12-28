@@ -240,7 +240,10 @@ test("scheduler - a run missed while the server was off is made up for once", as
     for (let start = 0; start < 2; start++) {
       const scheduler = createScheduler(path, engine, { catchUpDelayMs: 1 });
       await scheduler.loadSchedules();
-      await Bun.sleep(50);
+      // The first start makes up for the run, however long a busy machine takes; the second has nothing to do
+      const until = Date.now() + 4000;
+      while (start === 0 && !(await read(path))[0].lastOutcome && Date.now() < until) await Bun.sleep(5);
+      if (start === 1) await Bun.sleep(50);
       await scheduler.stopAll();
     }
     expect(engine.jobs).toEqual(["sync"]);
