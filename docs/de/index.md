@@ -49,11 +49,11 @@ statt der Ausgabe von `snapraid status`. Defekte Blöcke werden mit einem Klick 
 <div markdown>
 <span class="showcase-kicker">SMART</span>
 
-## Die nächste defekte Platte erkennen, bevor sie ausfällt { #the-next-disk-to-fail-before-it-does }
+## Die nächste ausfallende Platte erkennen, bevor es so weit ist { #the-next-disk-to-fail-before-it-does }
 
 Zustand, Temperatur und Ausfallwahrscheinlichkeit je Platte, Attribute in einfachen Worten erklärt, kurze und
 lange Selbsttests im Browser und eine Warnung vor einer nicht eingehängten Platte, bevor ein Sync ihre Dateien
-fallen lässt.
+aus der Parität entfernt.
 
 [SMART und Plattenzustand](../smart.md)
 </div>
@@ -69,7 +69,7 @@ fallen lässt.
 ## Die nächtliche Routine, ohne Crontab { #the-nightly-routine-without-a-crontab }
 
 Touch, Sync, dann Scrub, jede Nacht. Cron-Zeitpläne, ohne eine Crontab zu bearbeiten, ein Sync-Schutz gegen
-Massenlöschungen und *Nächsten überspringen* oder *Jetzt ausführen*, wenn du es brauchst.
+Massenlöschungen und *Nächsten Lauf überspringen* oder *Jetzt ausführen*, wenn du es brauchst.
 
 [Zeitpläne](../scheduling.md)
 </div>

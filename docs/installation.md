@@ -103,7 +103,7 @@ sudo systemctl start snapraid-app
 <details>
 <summary>Rootless Podman</summary>
 
-Copy the files to `~/.config/containers/systemd/` and use `systemctl --user` and `podman secret` without `sudo`. Rootless Podman cannot read SMART data or the disk power state.
+Copy the files to `~/.config/containers/systemd/` and use `systemctl --user` and `podman secret` without `sudo`.
 
 </details>
 
@@ -269,9 +269,9 @@ docker compose up -d
 
 **Podman Quadlet:** the unit sets `AutoUpdate=registry`; run `podman auto-update`, or enable `podman-auto-update.timer` to update automatically.
 
-**Without Docker:** run the [installer](#without-docker) again; it keeps your settings and data. Add `SNAPRAID_UI_VERSION=x.y.z` for a specific release.
+A newer image may also bring a newer SnapRAID, tested with the UI before it is bundled.
 
-An update may also bring a newer SnapRAID, tested with the UI before it is bundled.
+**Without Docker:** run the [installer](#without-docker) again; it keeps your settings and data. Add `SNAPRAID_UI_VERSION=x.y.z` for a specific release.
 
 | Image tag | Contents |
 |---|---|

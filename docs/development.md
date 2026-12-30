@@ -93,7 +93,7 @@ package.json           the Bun workspace (apps/*, packages/*, e2e) and packageMa
 bun.lock               the one lockfile of all packages
 bunfig.toml            linker = "isolated": each package sees only its own dependencies
 tsconfig.base.json     shared compiler options
-apps/server/           backend; src/ by domain, see the module map in architecture.md
+apps/server/           backend; src/ by domain
 apps/web/              frontend: src/, messages/ (UI texts), project.inlang/, scripts/, public/
 packages/shared/       @snapraid-ui/shared: types and logic of backend and frontend (src/)
 docker/                Dockerfile, Compose file, Quadlet units
@@ -285,7 +285,7 @@ The build context is the whole repository; `.dockerignore` leaves out `node_modu
 
 ## Building the binary
 
-`scripts/build-binary.sh` builds one executable with [`bun build --compile`](https://bun.com/docs/bundler/executables): backend, built frontend, `apps/web/package.json` (version) and the docs (for MCP). Only SnapRAID needs installing besides. It needs Bun and `bun install` in the root; Bun downloads another architecture's runtime on the first cross-compile:
+`scripts/build-binary.sh` builds one executable with [`bun build --compile`](https://bun.com/docs/bundler/executables): backend, built frontend, `apps/web/package.json` (version) and the docs (for MCP). SnapRAID and `smartctl` need installing besides. It needs Bun and `bun install` in the root; Bun downloads another architecture's runtime on the first cross-compile:
 
 ```bash
 scripts/build-binary.sh                              # the host's architecture: dist/snapraid-ui-linux-x86_64

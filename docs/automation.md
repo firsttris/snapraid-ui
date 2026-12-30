@@ -30,7 +30,7 @@ Apps like Nextcloud, Immich or databases keep writing files. A file that changes
 
 ## Spin down idle disks
 
-A disk without reads or writes for a while is spun down (`snapraid down`). The next access wakes it.
+A disk of an enabled configuration without reads or writes for a while is spun down (`snapraid down`). The next access wakes it.
 
 | Field | Default | Description |
 |---|---|---|
@@ -203,7 +203,7 @@ For Cursor, in `~/.cursor/mcp.json`:
 
 </details>
 
-**claude.ai in the browser, the Claude mobile apps and Claude Code on the web** can't reach your home network. They would need SnapRAID UI on a public HTTPS address, which [isn't recommended](security.md).
+**claude.ai in the browser, the Claude mobile apps and Claude Code on the web** can't reach your home network. They would need SnapRAID UI on a public HTTPS address, which [isn't recommended](security.md). Use Claude Code or Claude Desktop on a computer in your network instead.
 
 <details>
 <summary>What the agent can do (all tools)</summary>

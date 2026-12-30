@@ -4,7 +4,7 @@ description: "Protect SnapRAID UI: login and passkeys, authentication proxies an
 
 # Security
 
-Treat access to SnapRAID UI like root access to your server. Turn on the [login](#built-in-login) and keep it off the internet.
+Treat access to SnapRAID UI like root access to your server. Turn on the [login](#built-in-login).
 
 ## What access to the UI means
 
@@ -87,7 +87,7 @@ With Authelia, Authentik, oauth2-proxy or similar, you can leave the built-in lo
 
 ## Cross-origin requests
 
-Other websites you visit can't act on SnapRAID UI through your browser, whether the login is on or not. Scripts and `curl` are not affected. Behind a proxy, [pass on the host name](installation.md#reverse-proxy-and-https).
+Websites on other host names can't act on SnapRAID UI through your browser, whether the login is on or not. A page from the **same host name on another port is trusted**. Scripts and `curl` are not affected. Behind a proxy, [pass on the host name](installation.md#reverse-proxy-and-https).
 
 This does not replace the login: with it off, anyone in your network can still open the UI.
 

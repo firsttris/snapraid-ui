@@ -4,7 +4,7 @@ description: "Alle Seiten der Dokumentation von SnapRAID UI im Überblick: die W
 
 # Übersicht { #documentation }
 
-Installiere SnapRAID UI, halte damit dein Array gesund und sieh, wie es innen arbeitet. Die verlinkten Seiten sind auf Englisch.
+Installiere SnapRAID UI, halte damit dein Array gesund und sieh, wie es innen arbeitet. Auch als Website mit Suche: **https://firsttris.github.io/snapraid-ui/** (Kurzfassung: [README](https://github.com/firsttris/snapraid-ui/blob/master/README.md)). Die verlinkten Seiten sind auf Englisch.
 
 <img src="../screenshot.png" alt="Dashboard von SnapRAID UI" width="900">
 
