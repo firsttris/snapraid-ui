@@ -46,8 +46,9 @@ const ARRAY: DaemonArray = {
     { change: "relocated", disk: "d2", path: "movies/a.mkv" },
   ],
   scrub_history: {
-    x_axis_low: 0,
-    x_axis_high: 42,
+    // The axis runs from the oldest block to the newest, its values are days ago
+    x_axis_low: 42,
+    x_axis_high: 0,
     x_axis_median: 7,
     points: [{ ago: 0, scrubbed: 0, new: 75 }, { ago: 0, scrubbed: 0, new: 0 }],
   },
@@ -298,7 +299,7 @@ test("daemon mapping - array and disks become the UI's status", () => {
   const status = toStatus(ARRAY, DISKS);
   expect(status.scrubPercentage).toEqual(75);
   expect([status.totalUsedGB, status.totalFreeGB]).toEqual([5000, 3000]);
-  expect([status.oldestScrubDays, status.medianScrubDays]).toEqual([42, 7]);
+  expect([status.oldestScrubDays, status.medianScrubDays, status.newestScrubDays]).toEqual([42, 7, 0]);
   expect(status.disks?.map((disk) => [disk.name, disk.usePercent])).toEqual([["d1", 75], ["d2", 50]]);
   // A degraded disk is the daemon's "not what the content file recorded"
   expect(status.diskIssues).toEqual([{ disk: "d2", type: "data", kind: "missing", path: "/mnt/disk2/" }]);
