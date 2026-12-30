@@ -4,15 +4,15 @@ description: "Set up SnapRAID UI for development: demo sandbox, project layout, 
 
 # Development
 
-This page gets you from a fresh clone to a running development setup, and covers the project layout, tests, linting, translations, UI components, building the image and the release process. For how the pieces fit together, see [Architecture](architecture.md).
+From a fresh clone to a running setup, tests, builds and releases. For how the pieces fit together, see [Architecture](architecture.md).
 
 ## Requirements
 
 | Tool | Version | Needed for |
 |---|---|---|
-| [Bun](https://bun.com/) | the version in `packageManager` of the root `package.json` (1.4.4) | Everything JavaScript: runs the backend and its tests, installs the packages, runs Vite and Vitest and Playwright's test runner (`bun --bun playwright test`), compiles the standalone binary (CI and the image use the same version) |
+| [Bun](https://bun.com/) | as in `packageManager` of the root `package.json` (CI and the image use the same) | Everything JavaScript: backend and tests, installing, Vite, Vitest, Playwright's test runner (`bun --bun playwright test`), the standalone binary |
 | `curl`, `tar`, `gcc`, `make` | | Building SnapRAID for the demo sandbox (`scripts/dev/setup.sh`) |
-| SnapRAID | 14.0 or newer | Only for running against a real array without `--demo`; it has to be on your `PATH` or set via `SNAPRAID_BIN` |
+| SnapRAID | 14.0 or newer | Only for a real array without `--demo`; on your `PATH` or set via `SNAPRAID_BIN` |
 | Docker or Podman | | Only for building the image |
 
 ## Getting started
@@ -26,23 +26,25 @@ bun run demo          # sandbox with fake disks, no real array needed
 
 Open **http://localhost:3000**. The frontend dev server runs on port 3000, the backend API and WebSocket on port 8080.
 
-There are two ways to start, both scripts in the root `package.json`:
+Two scripts in the root `package.json` start it:
 
 | Command | Data directory | SnapRAID binary | Extra |
 |---|---|---|---|
 | `bun run dev` | `./snapraid/` (created on first start, ignored by git) | `snapraid` from your `PATH` | Works against your real configs |
 | `bun run demo` | `scripts/dev/sandbox/` | `scripts/dev/bin/snapraid` | Runs `scripts/dev/setup.sh` first (stops if it fails), sets `SNAPRAID_EXTRA_ARGS=--test-skip-device` and `SNAPRAID_DEMO=1` |
 
-Both set the environment and then start the scripts `dev:server` (`bun run dev` in `apps/server/`: `bun --watch`, so the backend restarts on changes) and `dev:web` (`bun run dev` in `apps/web/`: Vite with hot reload) side by side with `bun run --parallel`, which prefixes each line with the script's name and stops the other script when one fails. `--parallel` passes the output through a pipe, so both scripts set `FORCE_COLOR=1` when you start them in a terminal to keep the colours (not when the output goes into a file or a pipe).
+Both run `dev:server` (`bun run dev` in `apps/server/`: `bun --watch`, restarts on changes) and `dev:web` (`bun run dev` in `apps/web/`: Vite with hot reload) with `bun run --parallel`:
 
-There is no start script of its own: the terminal sends `Ctrl+C` to the whole foreground process group, so it stops both servers; `Ctrl+Z` suspends both and gives you the shell back, `fg` resumes them.
+- Each line gets the script's name as prefix; if one script fails, the other stops.
+- In a terminal both set `FORCE_COLOR=1` to keep colours through the pipe.
+- `Ctrl+C` stops both; `Ctrl+Z` suspends both, `fg` resumes them.
 
-You can also run `bun run dev:server` and `bun run dev:web` yourself in separate terminals; set `SNAPRAID_BASE_PATH` and friends first (see [Configuration](configuration.md)), otherwise the backend uses `snapraid/` in the repository's root (`../../snapraid` relative to `apps/server/`).
+To use separate terminals, run `bun run dev:server` and `bun run dev:web`. Set `SNAPRAID_BASE_PATH` and friends first (see [Configuration](configuration.md)), else the backend uses `snapraid/` in the repository's root (`../../snapraid` from `apps/server/`).
 
 > [!NOTE]
-> In development the frontend calls the backend directly at `http://localhost:8080` (`apps/web/src/lib/api/constants.ts`), and the backend only accepts credentials from the same hostname. Open the dev frontend as `http://localhost:3000`, not via a LAN IP.
+> Open the dev frontend as `http://localhost:3000`, not via a LAN IP: it calls the backend at `http://localhost:8080` (`apps/web/src/lib/api/constants.ts`), which only accepts credentials from the same hostname.
 
-To run the production build as the image does, build the frontend (`bun run build` in `apps/web/`) and start the backend with `bun run start` in `apps/server/`: it finds `apps/web/.output/` and serves the UI, the API and the WebSocket together on port 8080. Without a build it serves only the API.
+**Production build, as in the image:** `bun run build` in `apps/web/`, then `bun run start` in `apps/server/`. The backend finds `apps/web/.output/` and serves UI, API and WebSocket on port 8080; without a build, only the API.
 
 <details>
 <summary>Stopping leftover processes</summary>
@@ -57,27 +59,30 @@ pkill -f "vite dev"
 
 ## Demo sandbox
 
-`scripts/dev/setup.sh` (run automatically by `bun run demo`, a no-op once everything exists) prepares a self-contained SnapRAID environment:
+`scripts/dev/setup.sh` (run by `bun run demo`, a no-op once everything exists):
 
-- builds SnapRAID (`SNAPRAID_VERSION`, default 15.3) from the official release tarball into `scripts/dev/bin/snapraid`, cached in `scripts/dev/.cache/`;
+- builds SnapRAID (`SNAPRAID_VERSION`, default 15.3) from the release tarball into `scripts/dev/bin/snapraid`, cached in `scripts/dev/.cache/`;
 - installs the packages (`bun install --frozen-lockfile` in the root) if `apps/server/node_modules/` is missing;
-- creates `scripts/dev/sandbox/` with the array "Media Array": four data "disks" (`disks/disk1`–`disk4`) and a parity disk (`disks/parity1`) filled with random files, a `snapraid.conf` and `config.json`;
-- puts copies of a few files on other disks, for the duplicates page;
-- runs sync, scrub, touch and sync again with their logs, then adds, changes, moves and deletes files and runs `diff` and `status`, so that every page has something to show;
-- gives the sandbox a past with `apps/server/scripts/seed-demo.ts` (run with Bun in `apps/server/`, whose packages it uses): the job logs move back in time (last sync 10 hours ago, scrub yesterday), `usage-history.json` gets two months of disk usage with one disk filling up, `schedules.json` a nightly sync with touch and scrub, a weekly scrub and a SMART check, and `maintenance.json` Docker pause and spindown.
+- creates `scripts/dev/sandbox/` with the array "Media Array": four data "disks" (`disks/disk1`–`disk4`) and a parity disk (`disks/parity1`) with random files, `snapraid.conf` and `config.json`;
+- fills every page: duplicate files, real sync, scrub, touch, `diff` and `status` runs, pending changes, and (`apps/server/scripts/seed-demo.ts`) a backdated history of logs, disk usage, schedules and automation.
 
-All sandbox disks are directories on one filesystem, which SnapRAID only accepts with `--test-skip-device`. They hold a few KiB and have no SMART data, power state or Docker next to them, so `SNAPRAID_DEMO=1` makes the backend answer like a real home server (`apps/server/src/system/demo.ts`):
+The sandbox disks are directories on one filesystem (hence `--test-skip-device`) with a few KiB and no SMART data, so `SNAPRAID_DEMO=1` makes the backend answer like a real home server (`apps/server/src/system/demo.ts`):
 
-- `smart` and `probe`: generated results in the real structured log format: a healthy HDD, an SSD, an HDD with growing reallocated sectors, a sleeping 16 TB disk and an 18 TB parity disk;
-- `status`: the real log of the sandbox, with the sizes, file counts and fragmentation of those disks and a scrub that keeps up (64 % verified, the oldest block 17 days old) instead of the sandbox's figures;
-- disk usage (`df`) and the parity file's size: the same disks instead of the host's filesystem;
-- Docker: three containers (immich, jellyfin, nextcloud) that can be paused and resumed.
+| What | Demo answer |
+|---|---|
+| `smart`, `probe` | Generated, in the real log format: healthy HDD, SSD, HDD with growing reallocated sectors, sleeping 16 TB disk, 18 TB parity |
+| `status` | The sandbox's log with those disks' sizes, file counts, fragmentation and a scrub that keeps up |
+| Disk usage (`df`), parity file size | The same disks, not the host's filesystem |
+| Docker | Three containers (immich, jellyfin, nextcloud) that can be paused and resumed |
 
 ```bash
 scripts/dev/setup.sh --reset                         # recreate the sandbox from scratch
 DISKS_DIR=/mnt scripts/dev/setup.sh --reset          # the disks at /mnt/disk1 … /mnt/parity1, as the screenshots show them
 SNAPRAID_VERSION=15.3 scripts/dev/setup.sh --reset  # build another SnapRAID release
 ```
+
+> [!WARNING]
+> `--reset` deletes the sandbox disks. The script refuses a disk directory that has files but no `.snapraid-ui-sandbox` marker.
 
 `scripts/dev/bin/`, `scripts/dev/.cache/` and `scripts/dev/sandbox/` are ignored by git.
 
@@ -87,57 +92,25 @@ SNAPRAID_VERSION=15.3 scripts/dev/setup.sh --reset  # build another SnapRAID rel
 package.json           the Bun workspace (apps/*, packages/*, e2e) and packageManager; dev, demo
 bun.lock               the one lockfile of all packages
 bunfig.toml            linker = "isolated": each package sees only its own dependencies
-tsconfig.base.json     compiler options every package shares
-apps/server/           the backend
-  package.json         scripts and packages (Hono, Croner, Nodemailer, …)
-  tsconfig.json        compiler options, @shared/* paths (Bun resolves them at runtime too)
-  scripts/             seed-demo.ts, the demo sandbox's history (scripts/dev/setup.sh)
-  src/
-    main.ts            app setup, middleware, startup
-    bin.ts             entry point of the standalone binary; bin-cli.ts: --version, --help
-    auth/              login, passkeys, the credentials in auth.json
-    config/            data directory and SnapRAID binary, config.json and snapraid.conf, setup
-                       wizard, backup/restore, maintenance settings
-    disks/             disk check, power, spindown, removal and replacement wizards, disk usage
-    engine/            the SnapRAID engine: CLI and snapraid-daemon
-    executors/         job runner (spawn, stream, progress, abort)
-    http/              the built frontend the backend serves, the WebSocket
-    integrations/      array snapshot, Prometheus metrics, MCP server, Home Assistant over MQTT
-    notifications/     channels (SMTP, ntfy, webhook) and the notifications for runs and SMART
-    parsers/           structured log parsers
-    routes/            HTTP routes per area
-    schedule/          cron schedules and the sync routine
-    smart/             SMART baseline, history, smartignore, self-tests
-    snapraid/          run reports, logs, status cache, usage history, recovery, duplicates,
-                       reports only the CLI gives
-    system/            file and process helpers, atomic writes, app files, version, Docker and
-                       the container pause, the demo stand-ins
-    */__tests__/       unit tests next to the folder they test; __tests__/ holds assert-error.ts
-apps/web/              the frontend
-  messages/            UI texts: en.json, de.json, it.json
-  project.inlang/      Paraglide/inlang project settings
-  scripts/             add-messages.py
-  public/              favicon, PWA icons
-  src/
-    routes/            pages (file-based routing), __root.tsx
-    components/        feature components; ui/ = shadcn/ui primitives
-    hooks/             TanStack Query hooks, running job state, selected config
-    lib/               API client, WebSocket, log parsing, theme, i18n, commands
-    lib/__tests__/     frontend unit tests
-packages/shared/       @snapraid-ui/shared: types and logic used by backend and frontend (src/)
+tsconfig.base.json     shared compiler options
+apps/server/           backend; src/ by domain, see the module map in architecture.md
+apps/web/              frontend: src/, messages/ (UI texts), project.inlang/, scripts/, public/
+packages/shared/       @snapraid-ui/shared: types and logic of backend and frontend (src/)
 docker/                Dockerfile, Compose file, Quadlet units
-scripts/build-binary.sh  the standalone binary (bun build --compile)
+scripts/build-binary.sh  the standalone binary
 scripts/install.sh     installer of the binary with a systemd service, attached to each release
 scripts/dev/setup.sh   demo sandbox
 scripts/social-preview/  the social preview image
-e2e/                   end-to-end tests (Playwright) against real SnapRAID and snapraid-daemon
+e2e/                   end-to-end tests (Playwright)
 ```
 
-Both apps depend on the workspace package `@snapraid-ui/shared` and import it as `@shared/…`: the `paths` in their `tsconfig.json` (`apps/server/tsconfig.json`, `apps/web/tsconfig.json`) map `@shared/*` to `node_modules/@snapraid-ui/shared/src/*`, the package `bun install` links there. Keep code in `packages/shared/` free of Bun-, Node- or browser-specific APIs.
+- Both apps import the shared package as `@shared/…`: `paths` in `apps/server/tsconfig.json` and `apps/web/tsconfig.json` map it to `node_modules/@snapraid-ui/shared/src/*` (Bun resolves it at runtime too).
+- Keep `packages/shared/` free of Bun-, Node- or browser-specific APIs.
+- Backend modules: [module map](architecture.md#backend).
 
 ## Scripts
 
-Frontend (`apps/web/package.json`, run with `bun run <script>` in `apps/web/`; Vite and Vitest run on Bun's runtime, `bun --bun`):
+Frontend: `bun run <script>` in `apps/web/` (`package.json`; Vite and Vitest run with `bun --bun`):
 
 | Script | What it does |
 |---|---|
@@ -151,7 +124,7 @@ Frontend (`apps/web/package.json`, run with `bun run <script>` in `apps/web/`; V
 | `generate-pwa-assets` | Regenerate `favicon.ico`, PWA and Apple icons from `public/favicon.svg` |
 | `release` | Create and push a release tag, see [Releases](#ci-and-releases) |
 
-Backend (`apps/server/package.json`, run with `bun run <script>` in `apps/server/`):
+Backend: `bun run <script>` in `apps/server/` (`package.json`):
 
 | Script | What it does |
 |---|---|
@@ -165,47 +138,57 @@ Bun has no permission flags: the backend has the rights of the user that runs it
 ## Tests
 
 ```bash
-cd apps/server && bun test             # as in CI
-cd apps/web && bun run test
+(cd apps/server && bun test)             # as in CI
+(cd apps/web && bun run test)
 
 # Also run the engine contract against the SnapRAID CLI, with the binary from scripts/dev/setup.sh
-cd apps/server && SNAPRAID_BIN=../../scripts/dev/bin/snapraid SNAPRAID_EXTRA_ARGS=--test-skip-device bun test
+(cd apps/server && SNAPRAID_BIN=../../scripts/dev/bin/snapraid SNAPRAID_EXTRA_ARGS=--test-skip-device bun test)
 ```
 
-To run the engine contract against snapraid-daemon too, build it (`./autogen.sh && ./configure && make` in a checkout of [snapraid-daemon](https://github.com/amadvance/snapraid-daemon), and SnapRAID 15 the same way) and start it in the foreground for a throwaway array:
+**Engine contract against snapraid-daemon too:** build it (`./autogen.sh && ./configure && make` in a checkout of [snapraid-daemon](https://github.com/amadvance/snapraid-daemon), and SnapRAID 15 the same way), then start it in the foreground for a throwaway array:
 
 ```bash
 snapraidd -f -c snapraidd.conf -C snapraid.conf -p snapraidd.pid
-cd apps/server && SNAPRAID_TEST_DAEMON_URL=http://127.0.0.1:7627 SNAPRAID_TEST_DAEMON_CONF=/path/to/snapraid.conf bun test
+(cd apps/server && SNAPRAID_TEST_DAEMON_URL=http://127.0.0.1:7627 SNAPRAID_TEST_DAEMON_CONF=/path/to/snapraid.conf bun test)
 ```
 
-The test adds files to the array's first data disk. In `snapraidd.conf` set `net_port = 127.0.0.1:7627` and leave `maintenance_schedule` empty. The daemon only runs a real binary as `sys_engine`, no script; for disks that share one filesystem, point it at a small compiled wrapper that adds `--test-skip-device`.
+> [!WARNING]
+> The test adds files to the array's first data disk. Use a throwaway array.
 
-- **Backend** tests use `bun:test` (`test`, `expect`; `assertThrows`/`assertRejects` from `__tests__/assert-error.ts` where a test needs the error). Parser tests in `apps/server/src/parsers/__tests__/` run against real SnapRAID logs in `fixtures/`; when SnapRAID's log format changes, add or update a fixture from a real run. The [engine contract](architecture.md#snapraid-engine) runs against the fake engine always and against the CLI engine when `SNAPRAID_BIN` and `--test-skip-device` are set (otherwise it shows as *skipped*); the scheduler is tested against the fake engine. Other tests cover auth, backup/restore, config paths, the disk wizards, `--force-*` detection, the log manager, notifications, the SMART baseline and history, and the usage history.
-- **Frontend** tests use Vitest and live in `apps/web/src/lib/__tests__/`: log parsing, progress, the job tracker, the changes, duplicates and protected files pages' logic and the i18n checks described [below](#translations). Run them from `apps/web/`, they read `messages/` and `../server/src` by relative path.
+- In `snapraidd.conf` set `net_port = 127.0.0.1:7627` and leave `maintenance_schedule` empty.
+- The daemon runs only a real binary as `sys_engine`, no script. For disks sharing one filesystem, use a small compiled wrapper that adds `--test-skip-device`.
+
+**Backend** tests use `bun:test`:
+
+- `assertThrows` / `assertRejects` (`__tests__/assert-error.ts`) where a test needs the error.
+- Parser tests run on real SnapRAID logs in `apps/server/src/parsers/__tests__/fixtures/`; when the log format changes, add or update a fixture from a real run.
+- The [engine contract](architecture.md#snapraid-engine) runs against the CLI engine only with `SNAPRAID_BIN` and `--test-skip-device` set, else it shows as *skipped*.
+
+**Frontend** tests use Vitest (`apps/web/src/lib/__tests__/`), including the [translation checks](#translations). Run them from `apps/web/`: they read `messages/` and `../server/src` by relative path.
 
 ### End-to-end tests
 
-`e2e/` drives the whole application through a browser (Playwright, Chromium) against real SnapRAID and snapraid-daemon on throwaway arrays, so a change to the backend, the frontend or the Docker image is checked the way a user would notice it:
+`e2e/` drives the whole application in Chromium (Playwright) against real SnapRAID and snapraid-daemon on throwaway arrays, checking backend, frontend and Docker image the way a user would notice.
 
-| Test | What happens |
+| Test | What it covers |
 |---|---|
-| `array.spec.ts` | Dashboard health and disks; sync with its preview (new and deleted files); bit rot in a file, found by a full scrub, repaired and verified by *Repair and verify*, byte for byte; *Changes* in the sidebar restoring all deleted files (`fix -m`); Scrub and Sync as buttons, only the maintenance commands in the menu, *Details* opening the *Integrity* page; spinning disks up and down |
-| `schedules.spec.ts` | The nightly routine (touch, sync, scrub) created in the form and started with *Run now*; a scheduled sync skipped while a disk is empty (not mounted), the dashboard shows *Disk not available*; a sync skipped for mass changes, as ransomware leaves them; *Skip next run* and taking it back |
-| `setup.spec.ts` | The setup wizard after a first start: disks picked, the configuration written and synced, the placeholder entry replaced; a setup without parity or with a too small parity disk refused |
-| `changes.spec.ts` | *Changes*: a deleted file and an encrypted one restored byte for byte, the old `/recovery` address leading there; a file of the same path on another disk left alone; restored files and a recreated folder get the owner and permissions of their folder, not `root` and `600`; new files with their folder totals and a moved file listed, *Start sync* opening the sync preview; *diff* in the command palette leading to the page |
-| `files.spec.ts` | *Duplicates*: the copy chosen by path or by hand stays, the others are deleted, a copy changed since the sync is left alone with its reason, deleted copies drop out of the list and show up as deleted; *Protected files*: search with the disks of the matches (a file added after the sync is not found), opening a folder |
-| `smart.spec.ts` | SMART self-tests on the SMART page: a short test followed to *Passed* in the disk's log, a long one stopped; `smartctl` is a stand-in (`harness/bin/smartctl`), there are no disks to test |
-| `replace.spec.ts` | A failed data disk replaced in the wizard: its files come back from parity onto an empty disk, owned like the same folders on the other disk |
-| `home-assistant.spec.ts` | Home Assistant set up in the UI against an MQTT broker in the test: discovery and state arrive, the Scrub and Sync buttons run their jobs |
-| `monitoring.spec.ts` | The heartbeat pinged by *Send ping* and after a successful scheduled run; Prometheus metrics switched on, refused without the token, describing the array with it |
-| `mcp.spec.ts` | The MCP endpoint switched on in the UI and refused without the token, read only until *Allow actions* is ticked; an agent's calls answered from the array and the shipped documentation, a sync it starts |
-| `notifications.spec.ts` | Webhook set up in the UI: the test message and the *job failed* message of a sync without its parity disk reach a local receiver, then the monthly report counting that failure |
-| `config.spec.ts` | A data disk added on the configuration page (next free name suggested) is in `snapraid.conf` and protected by the next sync; *Manage arrays*: rename from the row menu, *Edit* opens the array's page, an option under *Advanced* saved on leaving the field, *Set up a new array* starts the wizard at the disks |
-| `protection.spec.ts` | The checklist on the dashboard: hidden before the first sync, ticking off the schedule and a test restore, *Hide*; an earlier `snapraid.conf` restored; the log retention changed |
-| `docker.spec.ts` | A container picked under Automation is paused during the sync and resumed after it (`docker events`); skipped without a Docker daemon |
-| `daemon.spec.ts` | Daemon mode switched on in the UI: *Test connection*, then a sync runs as a task of snapraid-daemon |
-| `login.spec.ts` | A second backend with the login on, at `http://localhost`: the password changed in *Sign-in* (a wrong current one refused, the old one no longer signs in), a passkey added with Chromium's virtual authenticator, used on the login page, renamed and deleted; on `127.0.0.1` *Sign-in* says why passkeys are off; skipped against the image |
+| `array.spec.ts` | Dashboard; sync with preview; bit rot found by scrub and repaired; restoring deleted files; spin up and down |
+| `schedules.spec.ts` | Nightly routine; syncs skipped for an unmounted disk or mass changes; *Skip next run* |
+| `setup.spec.ts` | Setup wizard after a first start; setups without or with too small parity refused |
+| `changes.spec.ts` | *Changes*: restoring deleted and encrypted files with their ownership; new and moved files; sync preview |
+| `files.spec.ts` | *Duplicates* deletion (a changed copy stays); *Protected files* search and folders |
+| `smart.spec.ts` | SMART self-tests, with a stand-in `smartctl` (`e2e/harness/bin/smartctl`) |
+| `replace.spec.ts` | Replacing a failed data disk in the wizard |
+| `home-assistant.spec.ts` | Discovery, state and buttons against an MQTT broker in the test |
+| `monitoring.spec.ts` | Heartbeat and Prometheus metrics (refused without token) |
+| `mcp.spec.ts` | MCP endpoint: token, read only until *Allow actions*, a sync by an agent |
+| `notifications.spec.ts` | Webhook: test message, failed job, monthly report |
+| `config.spec.ts` | Adding a data disk; managing and setting up arrays |
+| `protection.spec.ts` | Dashboard checklist; restoring an earlier `snapraid.conf`; log retention |
+| `docker.spec.ts` | Container paused during a sync; skipped without a Docker daemon |
+| `daemon.spec.ts` | Daemon mode: *Test connection*, a sync as a snapraid-daemon task |
+| `login.spec.ts` | Login: password change, passkeys; skipped against the image |
+| `binary.spec.ts` | The binary ignores `.env` and `bunfig.toml` in its working directory; only with `E2E_BINARY` |
 
 ```bash
 cd e2e
@@ -218,11 +201,18 @@ bun run test:image                      # the same tests against the Docker imag
 E2E_BINARY=../dist/snapraid-ui-linux-x86_64 bun run test   # against the standalone binary, see below
 ```
 
-`bun run setup` builds SnapRAID 15.3 (the version of the image) from the release tarball for the jobs SnapRAID UI runs itself, and SnapRAID from git (`SNAPRAID15_REF`) with snapraid-daemon at the version in `apps/server/src/engine/REVIEWED_DAEMON_VERSION`. The test disks are directories on one filesystem, so SnapRAID runs with `--test-skip-device`: the backend gets it through `SNAPRAID_EXTRA_ARGS`, the daemon through a small compiled wrapper as `sys_engine`.
+- `bun run setup` builds SnapRAID 15.3 (the version of the image) from the release tarball for SnapRAID UI's own jobs, plus SnapRAID from git (`SNAPRAID15_REF`) and snapraid-daemon at `apps/server/src/engine/REVIEWED_DAEMON_VERSION`.
+- The test disks share one filesystem, so SnapRAID runs with `--test-skip-device`: the backend via `SNAPRAID_EXTRA_ARGS`, the daemon via a compiled wrapper as `sys_engine`.
+- `e2e/harness/global-setup.ts` recreates `e2e/.run/` each run (data directory, arrays, server logs) and starts snapraid-daemon and the backend (`PORT`, `SNAPRAID_BASE_PATH`, `SNAPRAID_BIN` point into `e2e/`), which serves the production frontend.
+- Each test adds its own array through the API; the `app` fixture removes it and the schedules. Tests run one after the other.
 
-The global setup (`e2e/harness/global-setup.ts`) recreates `e2e/.run/` on every run: the backend's data directory, the arrays and a log per server. It starts snapraid-daemon on its own array, the backend (with `PORT`, `SNAPRAID_BASE_PATH` and `SNAPRAID_BIN` pointing into `e2e/`), which serves the production build of the frontend as in the image. Each test creates its own array, adds it through the API and opens it; the `app` fixture removes it, and the schedules, afterwards. Tests run one after the other, the backend runs one job at a time.
+| Variable | Effect |
+|---|---|
+| `E2E_IMAGE=<image>` | A container replaces the backend, as in `docker/docker-compose.yml`: data in `/app/snapraid`, arrays at the host's paths, Docker socket mounted, host network (UI on port 80, daemon and webhook receiver on `127.0.0.1`) |
+| `E2E_BINARY=<path>` | The standalone binary replaces the backend's sources, same environment, nothing is built |
+| `E2E_SKIP_BUILD=1` | Skips the frontend build of a local run |
 
-With `E2E_IMAGE=<image>` the container takes the place of the backend: started as in `docker/docker-compose.yml`, with the data directory in `/app/snapraid`, the arrays at the same paths as on the host and the Docker socket mounted. It shares the host's network (the UI on port 80), so the backend reaches snapraid-daemon and the webhook receiver on `127.0.0.1`. With `E2E_BINARY=<path>` the standalone binary takes the place of the backend's sources, with the same environment; it carries its own frontend, so nothing is built. `E2E_SKIP_BUILD=1` skips the frontend build of a local run. A failed test leaves a trace (`bun --bun playwright show-trace e2e/test-results/…/trace.zip`) and the server logs in `e2e/.run/*.log`; CI uploads both.
+A failed test leaves a trace (`bun --bun playwright show-trace e2e/test-results/…/trace.zip`) and server logs in `e2e/.run/*.log`; CI uploads both.
 
 ## Linting and type checking
 
@@ -232,16 +222,17 @@ With `E2E_IMAGE=<image>` the container takes the place of the backend: started a
 | Frontend types | `bun run typecheck` | `apps/web/` |
 | Backend types | `bun run typecheck` | `apps/server/` |
 
-Biome (`apps/web/biome.json`) uses the recommended rules, 2-space indentation, single quotes, double quotes in JSX, no semicolons, and organizes imports. It covers `apps/web/src/` except the generated `routeTree.gen.ts`, `src/paraglide/` and `styles.css`. The backend has no linter configured; it follows the style of the existing code (double quotes, semicolons).
-
-`bun run typecheck` compiles the Paraglide messages first, because components import them from the generated `src/paraglide/`.
+- Biome (`apps/web/biome.json`): recommended rules, 2-space indentation, single quotes (double in JSX), no semicolons, organized imports. Covers `apps/web/src/` except `routeTree.gen.ts`, `src/paraglide/` and `styles.css`.
+- The backend has no linter: follow the existing style (double quotes, semicolons).
+- `bun run typecheck` in `apps/web/` compiles the Paraglide messages first, since components import the generated `src/paraglide/`.
 
 ## Translations
 
-The UI is available in English, German and Italian. All texts are in `apps/web/messages/{en,de,it}.json` in the inlang message format (`@inlang/plugin-message-format`); `en` is the base locale (`apps/web/project.inlang/settings.json`). Placeholders are written as `{name}`.
+English, German and Italian, in `apps/web/messages/{en,de,it}.json` (inlang message format, `@inlang/plugin-message-format`); `en` is the base locale (`apps/web/project.inlang/settings.json`). Placeholders: `{name}`.
 
-- **Frontend:** import the messages as `import * as m from '../paraglide/messages'` (relative path) and call `m.key({ … })`.
-- **Backend:** for errors a user can see, return `msg("server_error_…", { … })` from `@shared/i18n.ts` (`packages/shared/src/i18n.ts`) instead of text. The frontend renders the key in the UI language with `localizeServer()`. Notification texts are not in the message files; they are in `apps/server/src/notifications/notification-events.ts` and `apps/server/src/routes/notifications.ts`, one block per language.
+- **Frontend:** `import * as m from '../paraglide/messages'` (relative path), then `m.key({ … })`.
+- **Backend:** for user-facing errors return `msg("server_error_…", { … })` from `@shared/i18n.ts` (`packages/shared/src/i18n.ts`); `localizeServer()` renders it in the UI language.
+- **Notification texts** are not in the message files but in `apps/server/src/notifications/notification-events.ts` and `apps/server/src/routes/notifications.ts`, one block per language.
 
 To add, change or remove a key in all three files at once, use the helper script from `apps/web/`:
 
@@ -250,7 +241,7 @@ python3 scripts/add-messages.py '{"dashboard_new_hint": {"en": "Hello {name}", "
 python3 scripts/add-messages.py --remove dashboard_new_hint old_key
 ```
 
-Every key needs all three languages, otherwise the script exits with an error. Existing keys are overwritten. The script takes a file lock, so several editors (or agents) can run it in parallel.
+Every key needs all three languages, else the script exits with an error. Existing keys are overwritten. A file lock lets several editors (or agents) run it in parallel.
 
 `apps/web/src/lib/__tests__/i18n.test.ts` fails when:
 
@@ -258,19 +249,25 @@ Every key needs all three languages, otherwise the script exits with an error. E
 - a key is not used anywhere in the frontend or backend code;
 - the code uses a key (`m.key(` or `msg("key"`) that does not exist.
 
-Adding a language touches more than a JSON file: the `locales` in `project.inlang/settings.json`, the locale list in `scripts/add-messages.py` and in `i18n.test.ts`, the `language` type of `NotificationSettings` in `packages/shared/src/types.ts`, and the notification texts in the backend.
+Adding a language also means changing:
+
+- `locales` in `project.inlang/settings.json`;
+- the locale list in `scripts/add-messages.py` and `i18n.test.ts`;
+- the `language` type of `NotificationSettings` in `packages/shared/src/types.ts`;
+- the backend's notification texts.
 
 ## UI components
 
-The UI is built with [shadcn/ui](https://ui.shadcn.com/) on top of Radix UI and Tailwind CSS v4, with icons from [lucide](https://lucide.dev/). `apps/web/components.json` configures the *new-york* style, base color *zinc*, CSS variables in `src/styles.css`, and the aliases `@/components/ui`, `@/lib/utils` and `@/hooks`.
+[shadcn/ui](https://ui.shadcn.com/) on Radix UI and Tailwind CSS v4, icons from [lucide](https://lucide.dev/). `apps/web/components.json` sets the *new-york* style, base color *zinc*, CSS variables in `src/styles.css` and the aliases `@/components/ui`, `@/lib/utils` and `@/hooks`.
 
-The primitives in `apps/web/src/components/ui/` are owned by the project and can be edited. To add another one, run the shadcn CLI in `apps/web/`, for example:
+The primitives in `apps/web/src/components/ui/` are the project's own and can be edited. Add another with the shadcn CLI in `apps/web/`:
 
 ```bash
 bunx shadcn@latest add popover
 ```
 
-Colors come from the CSS variables in `src/styles.css`, which define the light and dark theme. Use these tokens (`bg-background`, `text-muted-foreground`, …) instead of fixed colors so both themes keep working. Charts use Chart.js through `react-chartjs-2`; the command palette uses `cmdk`; toasts use `sonner`.
+- Use the color tokens (`bg-background`, `text-muted-foreground`, …) from `src/styles.css`, not fixed colors, so light and dark theme work.
+- Charts: Chart.js via `react-chartjs-2`; command palette: `cmdk`; toasts: `sonner`.
 
 ## Building the image
 
@@ -284,11 +281,11 @@ docker build -f docker/Dockerfile --build-arg SNAPRAID_VERSION=15.3 -t snapraid-
 docker compose -f docker/docker-compose.yml up --build
 ```
 
-The build context is the whole repository; `.dockerignore` leaves out `node_modules`, test files, the local `snapraid/` data, `scripts/dev/` and `e2e/` (but for `e2e/package.json`, which the workspace's lockfile needs). See [Architecture](architecture.md#container-layout) for the stages and [Installation](installation.md) for running the image.
+The build context is the whole repository; `.dockerignore` leaves out `node_modules`, test files, local `snapraid/` data, `scripts/dev/` and `e2e/` (except `e2e/package.json`, for the lockfile). See [Architecture](architecture.md#container-layout) for the stages and [Installation](installation.md) for running the image.
 
 ## Building the binary
 
-`scripts/build-binary.sh` builds SnapRAID UI as one executable with [`bun build --compile`](https://bun.com/docs/bundler/executables): the backend, the built frontend, `apps/web/package.json` (for the version) and the documentation pages (for the MCP endpoint) inside, nothing else to install but SnapRAID itself. It needs Bun and the workspace's packages (`bun install` in the root); Bun downloads the runtime of another architecture on the first cross-compile:
+`scripts/build-binary.sh` builds one executable with [`bun build --compile`](https://bun.com/docs/bundler/executables): backend, built frontend, `apps/web/package.json` (version) and the docs (for MCP). Only SnapRAID needs installing besides. It needs Bun and `bun install` in the root; Bun downloads another architecture's runtime on the first cross-compile:
 
 ```bash
 scripts/build-binary.sh                              # the host's architecture: dist/snapraid-ui-linux-x86_64
@@ -299,22 +296,21 @@ dist/snapraid-ui-linux-x86_64 --version
 PORT=8080 SNAPRAID_BASE_PATH=$PWD/snapraid dist/snapraid-ui-linux-x86_64
 ```
 
-The binary reads the same environment variables as the image ([Configuration](configuration.md)); without `SNAPRAID_BASE_PATH` the data directory is `./snapraid` in the working directory. See [Architecture](architecture.md#standalone-binary) for how the parts find each other inside it.
+It reads the image's environment variables ([Configuration](configuration.md)); without `SNAPRAID_BASE_PATH` the data directory is `./snapraid`. Internals: [Architecture](architecture.md#standalone-binary).
 
 ### Dependency updates
 
-[Renovate](https://github.com/apps/renovate) (`.github/renovate.json5`) opens a pull request for each new release of what SnapRAID UI builds on and lists what is open in the "Dependency Dashboard" issue. None of these merges itself:
+[Renovate](https://github.com/apps/renovate) (`.github/renovate.json5`) opens a pull request per new release and lists open ones in the "Dependency Dashboard" issue.
 
-| Pull request | What it moves |
-|---|---|
-| SnapRAID | the pinned SnapRAID release, see [Updating SnapRAID](#updating-snapraid) |
-| Bun | the Bun of everything: `packageManager` in the root `package.json` (which the workflows read with `bun-version-file`) and the image's `oven/bun` stages, the final one included |
-
-Everything else (the other packages, the actions, the images) comes with the shared settings of [firsttris/workflows](https://github.com/firsttris/workflows#renovate-in-every-project): minor and patch updates on the 1st of the month in one pull request that Renovate merges itself when CI is green, majors only when ticked in the Dependency Dashboard, security fixes at once.
+| Pull request | What it moves | Merges itself? |
+|---|---|---|
+| SnapRAID | The pinned release, see [Updating SnapRAID](#updating-snapraid) | No |
+| Bun | `packageManager` in the root `package.json` (the workflows' `bun-version-file`) and the image's `oven/bun` stages, the final one included | No |
+| The rest (packages, actions, images; settings shared via [firsttris/workflows](https://github.com/firsttris/workflows#renovate-in-every-project)) | Minor and patch in one PR on the 1st of the month; majors only when ticked in the Dashboard; security fixes at once | Minor and patch, when CI is green |
 
 ### Updating SnapRAID
 
-The image pins one SnapRAID release that the parsers are tested against. [Renovate](#dependency-updates) opens a pull request when a newer stable release is out; it changes the version everywhere it is named (`docker/Dockerfile`, `scripts/dev/setup.sh`, `e2e/scripts/setup-tools.sh` with `SNAPRAID15_REF`, `scripts/install.sh`, the version check in `ci.yml` and these docs), and its end-to-end tests build and run the new release. Before merging:
+The image pins one SnapRAID release, which the parsers are tested against. [Renovate](#dependency-updates) opens a pull request for a newer stable one, changing the version everywhere: `docker/Dockerfile`, `docker/README.md`, `scripts/dev/setup.sh`, `e2e/scripts/setup-tools.sh` (with `SNAPRAID15_REF`), `scripts/install.sh`, the version check in `ci.yml` and these docs. Its end-to-end tests build and run the new release. Before merging:
 
 1. Read SnapRAID's `HISTORY` for changes to the structured log (`--log`).
 2. Run `SNAPRAID_VERSION=<new> scripts/dev/setup.sh --reset`, start `bun run demo` and run status, diff, sync, scrub, check, list, dup, touch and smart in the UI.
@@ -322,7 +318,7 @@ The image pins one SnapRAID release that the parsers are tested against. [Renova
 
 ### Watching snapraid-daemon
 
-Jobs, status, diff, SMART and the power state go through the [SnapRAID engine](architecture.md#snapraid-engine), so they could also run on snapraid-daemon's REST API one day. Its API was last compared with the version in `apps/server/src/engine/REVIEWED_DAEMON_VERSION`. A weekly workflow (`upstream-release.yml`) opens an issue when snapraid-daemon has a newer tag. Then follow the checklist in [Keeping the engine in line with snapraid-daemon](architecture.md#keeping-the-engine-in-line-with-snapraid-daemon), above all: extend the interface when the daemon gained an API for something that is CLI-only today.
+Jobs, status, diff, SMART and power state go through the [SnapRAID engine](architecture.md#snapraid-engine), which runs on the CLI or on snapraid-daemon. A weekly workflow (`upstream-release.yml`) opens an issue when the daemon has a tag newer than `apps/server/src/engine/REVIEWED_DAEMON_VERSION`. Then follow [Keeping the engine in line with snapraid-daemon](architecture.md#keeping-the-engine-in-line-with-snapraid-daemon); above all, extend the interface where the daemon gained an API for something CLI-only.
 
 ## CI and releases
 
@@ -330,15 +326,26 @@ GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | Push and pull request to `master`; called by the release workflow | Backend: `bun install --frozen-lockfile` (the workspace, in the root), `bun run typecheck`, `bun test`. Frontend: `bun install --frozen-lockfile`, `bunx biome check`, `bun run typecheck`, `bun run test`, `bun run build`. [End-to-end tests](#end-to-end-tests) three times: against the local build, against the Docker image (built with the release's registry cache) and against the standalone binary (built for x86_64 and arm64, the tests run the x86_64 one), each split into two shards that run side by side; the built tools and apt packages are cached, a failure uploads traces and server logs. Installer: `shellcheck`, then `scripts/install.sh` on a runner with systemd against the binary built there (SnapRAID built from source, login, update, uninstall) |
-| `release.yml` | Push of a `v*` tag; manual run | Runs CI unless `master`'s CI already passed for the same code (a *Bump version* commit only changes the version), then the shared Docker release workflow from `firsttris/workflows`. A tag `vX.Y.Z` publishes `tristanteu/snapraid-ui:X.Y.Z`, `:X.Y` and `:latest`, updates the Docker Hub description and creates the GitHub release, then the standalone binaries for x86_64 and arm64 are built and attached to it with their `SHA256SUMS` and `scripts/install.sh` as `install.sh`. A manual run on `master` runs the same checks and pushes `:edge`, without a release |
-| `bump.yml` | Manual run | Raises the version in `apps/web/package.json` (patch, minor or major), commits it, tags the commit `vX.Y.Z` and starts `release.yml` on it (shared [`bump-version`](https://github.com/firsttris/workflows#bump-version)) |
-| `upstream-release.yml` | Mondays 06:00 UTC; manual run | Opens an issue with a checklist when snapraid-daemon has a tag newer than `apps/server/src/engine/REVIEWED_DAEMON_VERSION`, release candidates included |
-| `docs.yml` | Pull request or push to `master` that changes `docs/` or `website/`; manual run | Builds `docs/` with [Astro Starlight](https://starlight.astro.build/) and [@speicherstadt/docs](https://github.com/Speicherstadt/bausteine) and checks links, anchors and search engine data (`website/scripts/check-dist.ts`). Publishes https://firsttris.github.io/snapraid-ui/ from `master` only. Locally, in `website/`: `bun install`, then `bun run dev` |
+| `ci.yml` | Push and pull request to `master`; called by the release workflow | See the jobs below |
+| `release.yml` | Push of a `v*` tag; manual run | See below |
+| `bump.yml` | Manual run | Raises the version in `apps/web/package.json` (patch, minor, major), commits, tags `vX.Y.Z`, starts `release.yml` (shared [`bump-version`](https://github.com/firsttris/workflows#bump-version)) |
+| `upstream-release.yml` | Mondays 06:00 UTC; manual run | Issue with checklist for a newer snapraid-daemon tag, release candidates included |
+| `docs.yml` | Pull request or push to `master` changing `docs/` or `website/`; manual run | Builds with [Astro Starlight](https://starlight.astro.build/) and [@speicherstadt/docs](https://github.com/Speicherstadt/bausteine), checks links, anchors and search data (`website/scripts/check-dist.ts`), publishes https://firsttris.github.io/snapraid-ui/ from `master` only. Locally in `website/`: `bun install`, `bun run dev` |
 
-The version lives in `apps/web/package.json`, the tag is `v` + that version (the release checks
-that they match), and the sidebar shows it bottom left. To release, run *Bump version* in the
-Actions tab, or from `apps/web/`:
+**CI jobs:**
+
+- **Backend:** `bun install --frozen-lockfile` (in the root), `bun run typecheck`, `bun test`.
+- **Frontend:** `bun install --frozen-lockfile`, `bunx biome check`, `bun run typecheck`, `bun run test`, `bun run build`.
+- **[End-to-end](#end-to-end-tests):** against the local build, the Docker image (release's registry cache) and the standalone binary (x86_64 and arm64 built, x86_64 tested), each in two parallel shards. Built tools and apt packages are cached; failures upload traces and server logs.
+- **Installer:** `shellcheck`, then `scripts/install.sh` with the built binary on a systemd runner (SnapRAID from source, login, update, uninstall).
+
+**Release:**
+
+- CI runs unless `master`'s CI already passed for the same code (a *Bump version* commit only changes the version), then the shared Docker release workflow of `firsttris/workflows`.
+- A tag `vX.Y.Z` publishes `tristanteu/snapraid-ui:X.Y.Z`, `:X.Y` and `:latest`, updates the Docker Hub description, creates the GitHub release and attaches the x86_64 and arm64 binaries, `SHA256SUMS` and `scripts/install.sh` as `install.sh`.
+- A manual run on `master` pushes `:edge`, without a release.
+
+The version lives in `apps/web/package.json`; the tag is `v` + that version (checked by the release), and the sidebar shows it bottom left. To release, run *Bump version* in the Actions tab, or from `apps/web/`:
 
 ```bash
 bun run release minor    # patch (default), minor, major or x.y.z: raises package.json, commits, tags vX.Y.Z and pushes
@@ -346,28 +353,18 @@ bun run release minor    # patch (default), minor, major or x.y.z: raises packag
 
 ## Screenshots
 
-The pictures in the README and the documentation (`docs/screenshot*.png`, `docs/screenshots/`) come
-from the demo sandbox: `e2e/screenshots/readme.spec.ts` with `e2e/playwright.screenshots.config.ts`
-recreates the sandbox (`scripts/dev/setup.sh --reset`), builds the frontend, starts the backend in demo mode
-behind the proxy of the end-to-end tests and takes them, in English at 1280 × 900 with a device scale
-factor of 2. Run it as root with the disks at `/mnt`, or without `DISKS_DIR` with sandbox paths:
+The pictures in the README and docs (`docs/screenshot*.png`, `docs/screenshots/`) come from the demo sandbox: `e2e/screenshots/readme.spec.ts` (`e2e/playwright.screenshots.config.ts`) recreates it (`scripts/dev/setup.sh --reset`), builds the frontend, starts the backend in demo mode and takes them in English at 1280 × 900, device scale factor 2. Run as root with the disks at `/mnt`, or without `DISKS_DIR` with sandbox paths:
 
 ```bash
 cd e2e
 DISKS_DIR=/mnt bun run screenshots
 ```
 
-After a change to the look, run **Update screenshots** (Actions → Run workflow,
-`.github/workflows/screenshots.yml`) on the branch: it takes the pictures in the official Playwright
-image and commits the ones that changed. `docs/screenshots/daemon.png` (two snapraid-daemon
-instances) is still taken by hand.
+After a change to the look, run **Update screenshots** (Actions → Run workflow, `.github/workflows/screenshots.yml`) on the branch: it takes them in the official Playwright image and commits changed ones. `docs/screenshots/daemon.png` (two snapraid-daemon instances) is still taken by hand.
 
 ## Social preview image
 
-The image GitHub shows when the repository is shared (*Settings → General → Social preview*) is
-`docs/social-preview.png`, 1280 × 640. It is rendered from `scripts/social-preview/social-preview.html`
-with the dark dashboard screenshot; the screenshots above render it too. To render it alone, then
-upload it in the settings:
+`docs/social-preview.png` (1280 × 640) is what GitHub shows when the repository is shared. It is rendered from `scripts/social-preview/social-preview.html` with the dark dashboard screenshot, also by the screenshots run. To render it alone, then upload it under *Settings → General → Social preview*:
 
 ```bash
 sh scripts/social-preview/render.sh
@@ -382,9 +379,9 @@ cd apps/web && bunx biome check && bun run typecheck && bun run test
 cd apps/server && bun run typecheck && bun test
 ```
 
-A few conventions that keep the code base consistent:
+Conventions:
 
-- Read SnapRAID's structured log, not its console text, when you need data from a run. Add a fixture from a real run for new parsers.
-- New user-facing texts go into all three message files (use `add-messages.py`); backend errors use `msg()`.
-- Types shared between backend and frontend belong in `packages/shared/src/types.ts`.
+- Read SnapRAID's structured log, not console text, for data from a run. Add a fixture from a real run for new parsers.
+- New user-facing texts go into all three message files (`add-messages.py`); backend errors use `msg()`.
+- Types shared by backend and frontend belong in `packages/shared/src/types.ts`.
 - When you add or change an endpoint, update the [API reference](architecture.md#api-reference).
