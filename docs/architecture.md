@@ -4,54 +4,43 @@ description: "How SnapRAID UI is built: processes, backend modules, job handling
 
 # Architecture
 
-This page explains how SnapRAID UI is put together: the processes in the container, the backend modules, how SnapRAID is run and its output parsed, where state is stored, and how translations flow. It ends with a reference of the REST API and the WebSocket messages.
-
-It is written for contributors and for anyone who wants to script against the backend. For setting up a development environment, see [Development](development.md).
-
-- [Overview](#overview)
-- [Container layout](#container-layout)
-- [Backend](#backend)
-- [Running SnapRAID](#running-snapraid)
-- [Structured log parsing](#structured-log-parsing)
-- [Job runner and live output](#job-runner-and-live-output)
-- [Scheduler](#scheduler)
-- [Storage](#storage)
-- [Frontend](#frontend)
-- [Internationalization](#internationalization)
-- [API reference](#api-reference)
-- [WebSocket](#websocket)
+How SnapRAID UI works inside, for contributors and for scripting against the backend ([REST API](#api-reference), [WebSocket](#websocket)). To set up a development environment, see [Development](development.md).
 
 ## Overview
 
-SnapRAID UI has three parts:
-
 | Part | Technology | Location |
 |---|---|---|
-| Backend | [Bun](https://bun.sh/) + [Hono](https://hono.dev/), REST API and WebSocket; serves the built frontend on the same port | `apps/server/src/` |
-| Frontend | React 19, TanStack Start / Router / Query, Tailwind CSS, shadcn/ui, Paraglide JS; server-rendered by Nitro, which builds one fetch handler that the backend runs | `apps/web/src/` |
-| Shared code | Types and logic used by both sides (types, i18n markers, SMART assessment, fill-up forecast, `--force-*` detection), the workspace package `@snapraid-ui/shared` | `packages/shared/src/` |
+| Backend | [Bun](https://bun.sh/) + [Hono](https://hono.dev/): REST API, WebSocket and the built frontend on one port | `apps/server/src/` |
+| Frontend | React 19, TanStack Start / Router / Query, Tailwind CSS, shadcn/ui, Paraglide JS; server-rendered by Nitro | `apps/web/src/` |
+| Shared code | Workspace package `@snapraid-ui/shared`: types, i18n markers, SMART assessment, fill-up forecast, `--force-*` detection | `packages/shared/src/` |
 
-There is no database. All state lives in JSON files and log files in the data directory (`SNAPRAID_BASE_PATH`), next to your `snapraid.conf` files. The backend runs the `snapraid` binary as a child process and reads its **structured log** (available since SnapRAID 14.0) instead of scraping the human-readable console output.
+- No database: state is JSON and log files in the data directory (`SNAPRAID_BASE_PATH`), next to your `snapraid.conf` files.
+- `snapraid` runs as a child process. The backend reads its **structured log** (since SnapRAID 14.0), not the console output.
 
 ## Container layout
 
 The Docker image (`docker/Dockerfile`) is a multi-stage build:
 
-1. **snapraid-builder** (Debian bookworm-slim) downloads the pinned SnapRAID release (`ARG SNAPRAID_VERSION=15.3`) and compiles it.
-2. **workspace** (`oven/bun:1.4.4-slim`) holds the workspace's `package.json` files, `bun.lock` and `bunfig.toml`, which the next two stages install from.
-3. **backend-builder** installs the backend's packages with `bun install --frozen-lockfile --production --filter ./apps/server`.
-4. **frontend-builder** runs `bun install --frozen-lockfile --filter ./apps/web` and `bun run build` in `apps/web/`, which produces `apps/web/.output/`.
-5. The **final image** is based on `oven/bun:1.4.4-slim`, adds `curl`, `smartmontools` (SnapRAID calls `smartctl` for `smart` and `probe`) and `tini`, and copies in the SnapRAID binary, the backend with its packages (`/app/apps/server`, `/app/node_modules`), `packages/shared/` and the built frontend, at their paths in the repository under `/app`.
+| Stage | What it does |
+|---|---|
+| `snapraid-builder` (Debian bookworm-slim) | Downloads and compiles the pinned SnapRAID release (`ARG SNAPRAID_VERSION=15.3`) |
+| `workspace` (`oven/bun` slim) | The workspace's `package.json` files, `bun.lock`, `bunfig.toml` and `tsconfig.base.json` for the next two stages |
+| `backend-builder` | `bun install --frozen-lockfile --production --filter ./apps/server` |
+| `frontend-builder` | `bun install --frozen-lockfile --filter ./apps/web`, then `bun run build` in `apps/web/`, producing `apps/web/.output/` |
+| final (`oven/bun` slim) | Adds `curl`, `smartmontools` (SnapRAID calls `smartctl`) and `tini`; copies SnapRAID, `/app/apps/server`, `/app/node_modules`, `packages/shared/` and the built frontend |
 
-The container runs a single process, the backend (in `/app/apps/server`), under [tini](https://github.com/krallin/tini) as PID 1, which passes `docker stop`'s `SIGTERM` on and reaps the processes the backend starts:
+The container runs one process, `bun src/main.ts` in `/app/apps/server`, under [tini](https://github.com/krallin/tini) as PID 1, which passes on `docker stop`'s `SIGTERM` and reaps child processes.
 
-```
-bun src/main.ts
-```
+On `SIGTERM` the backend:
 
-On `SIGTERM` it starts no more jobs, stops a running SnapRAID like the abort button does (`SIGINT`: it stops at the next block and saves its state), resumes paused containers and exits. Docker waits only 10 seconds by default, so the examples set `stop_grace_period: 2m` (`--stop-timeout 120`).
+1. starts no more jobs;
+2. stops a running SnapRAID like the abort button (`SIGINT`: it stops at the next block and saves its state). A snapraid-daemon task keeps running;
+3. resumes paused containers and exits.
 
-It listens on port 80 (`PORT=80`) and answers `/api` and `/ws` itself. Every other path goes to the frontend: Nitro builds the server-side rendering and the static files (`apps/web/.output/`) with its `standard` preset into one fetch handler, which `apps/server/src/http/frontend.ts` loads from `apps/web/.output/server/index.mjs`.
+> [!IMPORTANT]
+> Docker waits only 10 seconds by default, so the examples set `stop_grace_period: 2m` (`--stop-timeout 120`).
+
+The backend listens on port 80 (`PORT=80`) and answers `/api` and `/ws` itself. Every other path goes to the frontend: Nitro (`standard` preset) builds server-side rendering and static files into one fetch handler, `apps/web/.output/server/index.mjs`, loaded by `apps/server/src/http/frontend.ts`.
 
 ```mermaid
 flowchart LR
@@ -63,145 +52,167 @@ flowchart LR
   R <--> V[("/app/snapraid<br/>data directory")]
 ```
 
-The backend tells clients apart for the login lockout by the address of the connection, and sets the `Secure` flag on the session cookie when the request arrived over HTTPS or a proxy says so with `X-Forwarded-Proto: https` (see [Security](security.md)).
+- The login lockout tells clients apart by the address of the connection.
+- The session cookie gets `Secure` when the request came over HTTPS or with `X-Forwarded-Proto: https` (see [Security](security.md)).
 
-The image sets `SNAPRAID_BASE_PATH=/app/snapraid`, `SNAPRAID_BIN=/usr/local/bin/snapraid` and `PORT=80`, declares `/app/snapraid` as a volume, and has a health check that requests `http://localhost/api/health`. See [Installation](installation.md) and [Configuration](configuration.md) for how to run it.
+The image sets `SNAPRAID_BASE_PATH=/app/snapraid` (a volume), `SNAPRAID_BIN=/usr/local/bin/snapraid` and `PORT=80`; its health check requests `http://localhost/api/health`. To run it, see [Installation](installation.md) and [Configuration](configuration.md).
 
 ## Standalone binary
 
-`scripts/build-binary.sh` compiles `apps/server/src/bin.ts` with `bun build --compile` into one executable per architecture (`snapraid-ui-linux-x86_64`, `snapraid-ui-linux-aarch64`), which the release attaches to the GitHub release. The binary embeds the Bun runtime, the backend bundled with its packages, and with `--asset` the built frontend (`apps/web/.output/`), `apps/web/package.json` and `docs/*.md`. Inside the binary these files lie under `/$bunfs/root/` at their paths in the repository (`apps/web/…`, `docs/…`); `apps/server/src/system/app-files.ts` finds them there, and at the same paths from the root in the repository and the image:
+`scripts/build-binary.sh` compiles `apps/server/src/bin.ts` with `bun build --compile` into `snapraid-ui-linux-x86_64` and `snapraid-ui-linux-aarch64`, attached to each GitHub release.
+
+- **Inside:** the Bun runtime, the backend with its packages and, via `--asset`, the files below.
+- **Not inside:** SnapRAID and `smartctl`; the host's are used.
+
+The files lie under `/$bunfs/root/` at their repository paths; `apps/server/src/system/app-files.ts` finds them there, and in the repository and the image:
 
 | File | Read by | For |
 |---|---|---|
-| `apps/web/.output/server/index.mjs` | `apps/server/src/http/frontend.ts` | The UI |
-| `apps/web/package.json` | `apps/server/src/system/version.ts` | The version, for `--version`, Home Assistant and the MCP endpoint; `SNAPRAID_UI_VERSION` overrides it |
+| `apps/web/.output/server/index.mjs` (with all of `apps/web/.output/`) | `apps/server/src/http/frontend.ts` | The UI |
+| `apps/web/package.json` | `apps/server/src/system/version.ts` | The version (`--version`, Home Assistant, MCP); `SNAPRAID_UI_VERSION` overrides it |
 | `docs/*.md` | `apps/server/src/integrations/mcp.ts` | The documentation the MCP endpoint offers |
 
-`bin.ts` first imports `bin-cli.ts`, which answers `--version` and `--help` and sets the data directory to `./snapraid` when `SNAPRAID_BASE_PATH` is not set, and then `main.ts`. SnapRAID and `smartctl` are not inside: the binary runs the ones installed on the host.
+`bin.ts` imports `bin-cli.ts` (`--version`, `--help`, data directory `./snapraid` unless `SNAPRAID_BASE_PATH` is set), then `main.ts`.
 
 ## Backend
 
-`apps/server/src/main.ts` builds the Hono app, wires the modules together and starts `Bun.serve` (with its `websocket` handler for `/ws`) on `SNAPRAID_UI_HOST` (`0.0.0.0` when unset) at `PORT` (8080 when unset, 80 in the image). On start it loads `config.json` (creating a default one if it is missing), creates the log directory, loads the schedules and runs one log rotation.
+`apps/server/src/main.ts` wires the modules and starts `Bun.serve` (with the `websocket` handler for `/ws`) on `SNAPRAID_UI_HOST` (default `0.0.0.0`) at `PORT` (default 8080, 80 in the image). On start it loads `config.json` (creating it if missing) and the schedules, creates the log directory, rotates the logs and resumes containers left paused.
 
 Middleware, in order:
 
-1. **CORS**: credentials are only accepted from an origin with the same hostname as the request, e.g. the dev frontend on `localhost:3000` calling `localhost:8080`.
-2. **Auth** (only when `SNAPRAID_UI_USERNAME` and `SNAPRAID_UI_PASSWORD` are both set): guards `/api/*` and `/ws`, except `/api/auth/*`, `/api/metrics` and `/api/mcp`, which check their own token. A missing or invalid session returns `401 {"error":"Unauthorized"}`. Sessions are HS256-signed JWTs in an HTTP-only `snapraid_session` cookie, see [Security](security.md). `auth.ts` has the routes, `credentials.ts` the password changed in the UI and the passkeys in `auth.json`, `passkeys.ts` WebAuthn with `@simplewebauthn/server`.
+1. **CORS**: credentials only from an origin with the request's hostname (dev frontend `localhost:3000` → `localhost:8080`).
+2. **Request guard** (`http/request-guard.ts`, login or not): a changing request from another website gets `403`, unless it has a JSON body (CORS stops those). `/ws` refuses foreign origins too.
+3. **Auth** (only with both `SNAPRAID_UI_USERNAME` and `SNAPRAID_UI_PASSWORD`): guards `/api/*` and `/ws`, returning `401 {"error":"Unauthorized"}`. Exempt: `/api/auth/*`, `/api/health`, and `/api/metrics` and `/api/mcp`, which check their own token. Sessions are HS256 JWTs in an HTTP-only `snapraid_session` cookie, see [Security](security.md).
 
-Module map. `main.ts`, `bin.ts` and `bin-cli.ts` sit in `src/`, every other module in a folder of its domain (`auth/`, `config/`, `disks/`, `engine/`, `executors/`, `http/`, `integrations/`, `notifications/`, `parsers/`, `routes/`, `schedule/`, `smart/`, `snapraid/`, `system/`), with its unit tests in that folder's `__tests__/`:
+Module map: `main.ts`, `bin.ts` and `bin-cli.ts` sit in `src/`, everything else in a folder per domain, with unit tests in its `__tests__/`.
 
 | Module | Responsibility |
 |---|---|
-| `main.ts` | App setup, middleware, route mounting, dependency injection, startup |
-| `auth/auth.ts` | Login, logout, password change, passkey routes, session cookie, lockout, session secret |
-| `auth/credentials.ts` | `auth.json`: the password changed in the UI (PBKDF2) and the passkeys, dropped when the environment credentials change |
-| `auth/passkeys.ts` | WebAuthn registration and login (`@simplewebauthn/server`): relying party from the Origin, one-time challenges |
-| `config/config.ts` | `SNAPRAID_BASE_PATH`, `SNAPRAID_BIN`, `SNAPRAID_EXTRA_ARGS`; `resolveFromBase()` (relative paths resolve against the data directory, absolute ones stay as they are); `snapraidCommand()` |
-| `config/config-parser.ts` | Parses `snapraid.conf` (parity levels incl. split parity, content, data, exclude, pool, `autosave`, `blocksize`); loads and saves `config.json` |
-| `config/config-file.ts`, `config/config-versions.ts` | Writes a `snapraid.conf` in one step and keeps the version before, the last 20 per file |
+| `main.ts` | Middleware, routes, wiring, startup |
+| `auth/auth.ts` | Login, logout, password change, passkey routes, session cookie and secret, lockout |
+| `auth/credentials.ts` | `auth.json`: password changed in the UI (PBKDF2) and passkeys, dropped when the environment credentials change |
+| `auth/passkeys.ts` | WebAuthn (`@simplewebauthn/server`): relying party from the Origin, one-time challenges |
+| `config/config.ts` | `SNAPRAID_BASE_PATH`, `SNAPRAID_BIN`, `SNAPRAID_EXTRA_ARGS`, `resolveFromBase()`, `snapraidCommand()` |
+| `config/config-parser.ts` | Parses `snapraid.conf` (incl. split parity); loads and saves `config.json` |
+| `config/config-file.ts`, `config/config-versions.ts` | Writes a `snapraid.conf` in one step, keeps the last 20 versions per file |
+| `config/setup.ts` | Mount candidates and the `snapraid.conf` of a new array |
 | `config/backup.ts` | Export and restore of settings, histories and SnapRAID configs |
-| `config/maintenance-settings.ts` | Docker pause and spindown settings |
+| `config/maintenance-settings.ts` | Docker pause, spindown, metrics and MCP settings |
 | `disks/parity-usage.ts` | Size and free space of data and parity disks |
-| `disks/disk-replacement.ts`, `disks/disk-removal.ts` | Config rewriting and state for the replace-disk and remove-data-disk wizards |
-| `disks/disk-check.ts` | Disks that are missing, empty or on another filesystem than the content file recorded, from the `status` log |
-| `disks/spindown.ts` | Watches `/proc/diskstats` and spins idle disks down with `snapraid down` |
-| `engine/engine.ts`, `engine/cli-engine.ts` | The [SnapRAID engine](#snapraid-engine) interface and its CLI implementation: jobs, status, diff, SMART, power state |
-| `executors/command-executor.ts` | Spawns long-running SnapRAID jobs, streams output, tracks the current and last job, follows progress, handles abort |
-| `executors/log-tail.ts` | Reads new lines that a running process appends to its log file |
-| `http/websocket.ts` | WebSocket client set, `broadcast()`, replay of the running job on connect |
-| `notifications/notifications.ts` | Notification settings, secret masking, delivery via SMTP ([Nodemailer](https://nodemailer.com/)), ntfy and webhook |
-| `notifications/notification-events.ts` | Builds notifications for runs, skipped schedules and SMART changes, in the configured language |
-| `notifications/monthly-report.ts`, `notifications/send-report.ts` | The monthly report: when it is due, its text, sending it |
-| `parsers/*` | Parsers for SnapRAID's structured log: `status`, `diff`, `check`, `list`, `dup`, `smart`, `probe`, `devices`, progress (`run:pos`) |
-| `schedule/scheduler.ts` | Cron schedules (via [Croner](https://github.com/hexagon/croner)), multi-step sync routine, sync guard, skip logic, missed runs |
-| `smart/smart-baseline.ts`, `smart/smart-history.ts` | CRC error baseline per disk; daily SMART history |
-| `smart/smart-selftest.ts` | SMART self-tests through `smartctl -j` (ATA and NVMe): start, stop, status and log per disk; keeps the spindown away from disks with a running test |
-| `snapraid/snapraid-runner.ts` | Reports only the CLI gives (`devices`, `list`, `dup`) |
-| `snapraid/run-report.ts` | Summarizes a finished run (result, duration, error counts, sync changes) from its log |
-| `snapraid/log-manager.ts` | Log file naming, listing, outcome detection, last run per config, rotation, deletion |
-| `snapraid/usage-history.ts` | Daily array usage history |
-| `snapraid/run-history.ts` | Which jobs ran and how they ended, for the monthly report |
-| `snapraid/recovery.ts`, `snapraid/restore-ownership.ts` | Restoring files from parity, one `fix` per disk; after every `fix`, files it recreated (from its log) and the folders made for them take the owner and permissions of their folder |
-| `snapraid/protected-files.ts` | The protected files by folder and search, from one `list` kept in memory while someone looks at it |
-| `snapraid/duplicates.ts` | Deleting duplicates safely: a copy goes only while it and the copy that stays are as at the last sync (not in the diff, the size `dup` reported); marks copies no longer on their disk |
-| `system/docker.ts`, `system/container-pause.ts` | Docker Engine API over the unix socket; pausing containers for the duration of jobs, resuming leftovers after a restart |
-| `system/demo.ts` | The demo sandbox (`SNAPRAID_DEMO=1`): fake `smart`, `probe` and device output, demo disk sizes in `status` and the disk usage, a Docker API with demo containers |
+| `disks/disk-replacement.ts`, `disks/disk-removal.ts` | The replace-disk and remove-data-disk wizards |
+| `disks/disk-check.ts` | Disks missing, empty or on another filesystem than recorded (`status` log) |
+| `disks/spindown.ts` | Spins idle disks (`/proc/diskstats`) down with `snapraid down` |
+| `engine/engine.ts`, `engine/cli-engine.ts` | [SnapRAID engine](#snapraid-engine) interface and CLI implementation |
+| `executors/command-executor.ts` | Long-running jobs: spawn, stream, progress, abort |
+| `executors/log-tail.ts` | New lines of a running process's log |
+| `http/websocket.ts` | Clients, `broadcast()`, replay on connect |
+| `integrations/*` | Prometheus metrics, MCP server, Home Assistant over MQTT |
+| `notifications/notifications.ts` | Settings, secret masking, delivery via SMTP ([Nodemailer](https://nodemailer.com/)), ntfy and webhook |
+| `notifications/notification-events.ts` | Messages for runs, skipped schedules and SMART changes |
+| `notifications/monthly-report.ts`, `notifications/send-report.ts` | Monthly report |
+| `parsers/*` | Structured log: `status`, `diff`, `check`, `list`, `dup`, `smart`, `probe`, `devices`, progress (`run:pos`) |
+| `schedule/scheduler.ts` | [Scheduler](#scheduler), using [Croner](https://github.com/hexagon/croner) |
+| `smart/smart-baseline.ts`, `smart/smart-history.ts` | CRC error baseline and daily SMART history |
+| `smart/smart-selftest.ts` | Self-tests via `smartctl -j` (ATA, NVMe); keeps spindown off disks under test |
+| `snapraid/snapraid-runner.ts` | CLI-only reports: `devices`, `list`, `dup` |
+| `snapraid/run-report.ts` | Summary of a finished run from its log |
+| `snapraid/log-manager.ts` | Log names, listing, outcome, last runs, rotation, deletion |
+| `snapraid/usage-history.ts`, `snapraid/run-history.ts` | Daily usage; job outcomes for the monthly report |
+| `snapraid/recovery.ts`, `snapraid/restore-ownership.ts` | Restore with one `fix` per disk; after every `fix`, recreated files and folders take their folder's owner and permissions |
+| `snapraid/protected-files.ts` | Protected files by folder or search, from one `list` cached in memory |
+| `snapraid/duplicates.ts` | Deletes a duplicate only while it and the kept copy are unchanged since the last sync |
+| `system/docker.ts`, `system/container-pause.ts` | Docker API over the unix socket; pause containers during jobs, resume leftovers |
+| `system/demo.ts` | Demo mode (`SNAPRAID_DEMO=1`): fake device data, disk sizes and containers |
 | `routes/*` | HTTP routes, see the [API reference](#api-reference) |
 
 ## Running SnapRAID
 
-Every SnapRAID call goes through `snapraidCommand()` in `config.ts`: it runs `SNAPRAID_BIN` (default `snapraid`, in the image `/usr/local/bin/snapraid`) with the arguments from `SNAPRAID_EXTRA_ARGS` prepended. There are two ways a command runs:
+Every call goes through `snapraidCommand()` in `config.ts`: `SNAPRAID_BIN` (default `snapraid`, in the image `/usr/local/bin/snapraid`) with `SNAPRAID_EXTRA_ARGS` prepended.
 
-- **Jobs** (`POST /api/snapraid/execute`, the wizards, the scheduler) run through the engine's `runJob`, in the CLI engine the command executor. Only one job runs at a time: a second start returns `409`. The executor runs `snapraid <command> -c <config> -l <logs>/<command>-YYYYMMDD-HHMMSS.log [--gui] [args…]`. `--gui` is added for `sync`, `scrub`, `check` and `fix`, which makes SnapRAID write its progress (`run:pos` tags) into the log instead of drawing a progress bar on the console. The log file name uses UTC.
-- **Reports** (`status`, `diff`, `list`, `dup`, `smart`, `probe`, `devices`, `validate`) run directly and return their result in the HTTP response. They add `--log ">&2"`, so the structured log goes to stderr while the human-readable report stays on stdout. `GET /api/snapraid/status` refuses to run while a job is running (SnapRAID's lock would make it fail) and also reports `409` when another SnapRAID process, e.g. a host cron job, holds the lock.
+| | Jobs | Reports |
+|---|---|---|
+| What | `POST /api/snapraid/execute`, wizards, scheduler | `status`, `diff`, `list`, `dup`, `smart`, `probe`, `devices`, `validate` |
+| How | The engine's `runJob`; only one at a time, a second start returns `409` | Run directly, result in the HTTP response |
 
-Aborting sends `SIGINT`, which SnapRAID treats like Ctrl+C: it stops at the next block and saves its state. The job stays current until the process has exited.
+**Jobs** on the CLI engine run `snapraid <command> -c <config> -l <logs>/<command>-YYYYMMDD-HHMMSS.log [--gui] [args…]` (UTC). `--gui`, for `sync`, `scrub`, `check` and `fix`, puts progress (`run:pos` tags) into the log instead of a console progress bar.
 
-When a job fails, the executor checks its output for SnapRAID's suggestion `'snapraid --force-zero|empty|uuid …'` (`packages/shared/src/force-option.ts`) and reports it as `forceOption`, so the UI can offer a confirmed retry. See [Usage](usage.md) for the user side.
+**Reports** (all but `devices` and `validate`) add `--log ">&2"`: structured log on stderr, readable report on stdout. `GET /api/snapraid/status` returns `409` while a job runs (SnapRAID's lock) or another SnapRAID process, e.g. a host cron job, holds the lock.
+
+- **Abort** sends `SIGINT`, like Ctrl+C: SnapRAID stops at the next block and saves its state. The job stays current until the process exits.
+- **Force options:** when a failed job's output suggests `'snapraid --force-zero|empty|uuid …'` (`packages/shared/src/force-option.ts`), it is reported as `forceOption`, so the UI can offer a confirmed retry (see [Usage](usage.md)).
 
 ## SnapRAID engine
 
-Everything the UI could get from [snapraid-daemon](https://github.com/amadvance/snapraid-daemon)'s REST API instead of calling the CLI itself sits behind one interface, `SnapRaidEngine` in `apps/server/src/engine/engine.ts`. Routes, WebSocket and `main.ts` call `getEngine()`; scheduler and spindown keep `activeEngine`, which always passes on to the engine in place, so the engine can be switched while the backend runs.
-
-There are two implementations:
+Everything [snapraid-daemon](https://github.com/amadvance/snapraid-daemon)'s REST API could deliver instead of the CLI sits behind one interface, `SnapRaidEngine` (`apps/server/src/engine/engine.ts`). Routes, WebSocket and `main.ts` call `getEngine()`; scheduler and spindown keep `activeEngine`, which forwards to the current one, so engines switch at runtime.
 
 - `createCliEngine()` (`engine/cli-engine.ts`) wraps the command executor and the parsers.
-- `createDaemonEngine()` (`engine/daemon-engine.ts`) talks to one snapraid-daemon (tested with 2.3). Jobs the daemon has no task for go to its fallback, the CLI engine.
-
-`buildEngine()` in `engine/engine-settings.ts` puts them together from `engine.json`: in daemon mode each listed config runs on its daemon (a daemon serves one array, several run as `snapraidd@<name>`), the other configs on the CLI. One job runs at a time across all of them. `GET`/`PUT /api/engine` read and switch it (not while a job runs), `POST /api/engine/test` checks one daemon.
+- `createDaemonEngine()` (`engine/daemon-engine.ts`) talks to one snapraid-daemon (tested with 2.3); jobs it has no task for fall back to the CLI engine.
+- `buildEngine()` (`engine/engine-settings.ts`) combines them from `engine.json`: in daemon mode each listed config runs on its daemon (one array per daemon, several run as `snapraidd@<name>`), the others on the CLI. One job runs at a time across all.
+- `GET`/`PUT /api/engine` read and switch it (not while a job runs); `POST /api/engine/test` checks a daemon.
 
 | Engine method | CLI engine | Daemon engine |
 |---|---|---|
-| `runJob` | `snapraid <command> -l <log>` through the executor | `POST /snapraid/v1/schedule` with `{tasks: [{command, args}]}` for `sync`, `scrub`, `check`, `fix`, `diff`, `smart`, `probe`, then `/v1/tasks` and `/v1/activity` polled once a second for messages and progress. `touch` and `status` go to the CLI fallback, the daemon has no such task. The report comes from the task's SnapRAID log when the daemon runs on the same machine, from the task's figures otherwise |
-| `abortJob` | `SIGINT` to the process | `POST /snapraid/v1/stop` |
-| `currentJob`, `currentOutput`, `lastJob`, `onProgress` | Executor state, `run:pos` tags from the log | The task followed by `runJob` |
-| `readStatus` | `snapraid status` plus the disk check (`disk-check.ts`) | `GET /snapraid/v1/array` and `/v2/disks`; a disk the daemon rates `degraded` becomes a `missing` disk issue |
-| `readDiff` | `snapraid diff` | A `diff` task, then `GET /snapraid/v1/array?limit_diffs=…` |
-| `readSmart` | `snapraid smart` | `GET /snapraid/v2/disks`; attribute names mapped to SMART ids |
-| `readPowerStates` | `snapraid probe` | `GET /snapraid/v2/disks` (power state) |
-| `readLastRuns` | `null`: the log manager reads the UI's log files | Newest finished `sync` and `scrub` in `/v1/tasks` |
+| `runJob` | `snapraid <command> -l <log>` via the executor | `POST /snapraid/v1/schedule` with `{tasks: [{command, args}]}` for `sync`, `scrub`, `check`, `fix`, `diff`, `smart`, `probe`; polls `/v1/tasks` and `/v1/activity` every second. `touch` and `status` use the CLI. Report from the task's log if the daemon is on the same machine, else from its figures |
+| `abortJob` | `SIGINT` | `POST /snapraid/v1/stop` |
+| `currentJob`, `currentOutput`, `lastJob`, `onProgress` | Executor state, `run:pos` tags | The task followed by `runJob` |
+| `readStatus` | `snapraid status` plus `disk-check.ts` | `GET /snapraid/v1/array` and `/v2/disks`; a `degraded` disk becomes a `missing` issue |
+| `readDiff` | `snapraid diff` | `diff` task, then `GET /snapraid/v1/array?limit_diffs=…` |
+| `readSmart` | `snapraid smart` | `GET /snapraid/v2/disks`, attribute names mapped to SMART ids |
+| `readPowerStates` | `snapraid probe` | `GET /snapraid/v2/disks` |
+| `readLastRuns` | `null`: the log manager reads the UI's logs | Newest finished `sync` and `scrub` in `/v1/tasks` |
 
-Stays with the UI whatever the engine, because the daemon has no API for it or it is the UI's own feature:
+Always done by SnapRAID UI, as the daemon has no API for it or it is the UI's own feature:
 
-- Editing and validating `snapraid.conf`, the disk wizards and `pool`: the daemon only reads `snapraid.conf`; its config API covers `snapraidd.conf`.
+- Editing and validating `snapraid.conf`, the disk wizards and `pool` (the daemon's config API covers only `snapraidd.conf`).
 - `dup`, `list` and `devices` (`snapraid-runner.ts`).
-- Schedules, notifications, Docker pause and spindown (`scheduler.ts`, `notifications.ts`, `container-pause.ts`, `spindown.ts`). The daemon's own `maintenance_schedule`, notifications, `hook_docker_pause` and spindown have to stay off; `POST /api/engine/test` warns when they are set.
+- Schedules, notifications, Docker pause and spindown.
+
+> [!WARNING]
+> Turn off the daemon's own `maintenance_schedule`, notifications, `hook_docker_pause` and spindown; `POST /api/engine/test` warns when they are set.
 
 Known gaps of the daemon engine:
 
-- The daemon does not count files per disk (`DiskStatusInfo.files` is missing).
+- No file count per disk (`DiskStatusInfo.files`).
 - Its runs are not in the UI's logs: `LastRun.logFile` is empty and the Logs page does not list them.
 - SMART attributes come by name only; unknown names get id `0`.
-- `touch`, `dup`, `list` and config validation run the CLI next to the daemon; `touch` as a job, one at a time as usual. Jobs the daemon starts by itself (its own web UI, another client) are not seen by the UI.
+- `touch`, `dup`, `list` and validation run the CLI next to the daemon. Jobs the daemon starts itself (its web UI, another client) are invisible to the UI.
 
 ### Keeping the engine in line with snapraid-daemon
 
-The API was last compared with snapraid-daemon **`v2.3`**; the version is in `apps/server/src/engine/REVIEWED_DAEMON_VERSION`. A weekly workflow (job `snapraid-daemon` in `upstream-release.yml`) opens an issue when a newer tag is out. For each new version:
+The API was last compared with snapraid-daemon **`v2.3`** (`apps/server/src/engine/REVIEWED_DAEMON_VERSION`). A weekly workflow (job `snapraid-daemon` in `upstream-release.yml`) opens an issue for newer tags. Then:
 
-1. Compare `snapraidd.yaml` (the OpenAPI spec) between the reviewed and the new tag.
-2. If the daemon gained an endpoint for something in the "stays with the UI" list (for example `dup` or `list`), add a method to `SnapRaidEngine`, implement it in the CLI engine, move the callers to it and add a step to the contract tests.
+1. Compare `snapraidd.yaml` (the OpenAPI spec) between the two tags.
+2. New endpoint for something done by SnapRAID UI (e.g. `dup` or `list`)? Add a method to `SnapRaidEngine`, implement it in the CLI engine, move the callers and add a contract test step.
 3. Update the tables above.
 4. Put the new version into `REVIEWED_DAEMON_VERSION`.
 
 ### Tests
 
-`apps/server/src/engine/__tests__/engine-contract.ts` holds what every engine has to do: a sync succeeds, the status lists the disks, the diff finds a new file, `afterRun` runs while the job is still current, and so on. `engine-contract.test.ts` runs it against the fake engine (`__tests__/fake-engine.ts`) always, against the CLI engine with a real SnapRAID binary, and against the daemon engine with a running snapraid-daemon (see [Development](development.md#tests)).
+| Test (`apps/server/src/`) | Covers |
+|---|---|
+| `engine/__tests__/engine-contract.ts` | What every engine must do (e.g. `afterRun` runs while the job is still current). `engine-contract.test.ts` runs it on the fake engine (`__tests__/fake-engine.ts`), and on a real SnapRAID and a running snapraid-daemon when set up ([Development](development.md#tests)) |
+| `daemon-engine.test.ts` | The daemon engine against a stand-in daemon |
+| `engine-settings.test.ts` | Settings and which engine runs which config |
+| `scheduler.test.ts` | The scheduler on the fake engine |
 
-Without a daemon, `daemon-engine.test.ts` runs the daemon engine against a stand-in that answers like snapraid-daemon 2.0: queuing and following a task, progress, abort, the fallback, auth and errors, and the mapping of its JSON to the UI's types. `engine-settings.test.ts` covers the settings and which engine runs which config, `scheduler.test.ts` the scheduler against the fake engine.
-
-The [end-to-end tests](development.md#end-to-end-tests) run in CI against a real snapraid-daemon at the version in `REVIEWED_DAEMON_VERSION`: they switch to daemon mode in the UI, test the connection and check that a sync runs as a task of the daemon.
+The [end-to-end tests](development.md#end-to-end-tests) also run in CI against a real snapraid-daemon at `REVIEWED_DAEMON_VERSION`.
 
 ## Structured log parsing
 
-Since version 14, SnapRAID writes a machine-readable log: one tag per line, `name:value:value…`, with colons, newlines and backslashes in paths escaped (`\d`, `\n`, `\r`, `\\`). The format is documented in `doc/snapraid_log.txt` in the SnapRAID sources. `parsers/structured-log.ts` splits captured output into tag lines and text lines, unescapes values and collects `summary:key:value` tags.
+SnapRAID's log (since version 14) has one tag per line, `name:value:value…`; colons, newlines and backslashes in paths are escaped (`\d`, `\n`, `\r`, `\\`). Format: `doc/snapraid_log.txt` in the SnapRAID sources. `parsers/structured-log.ts` splits output into tag and text lines, unescapes values and collects `summary:key:value` tags.
 
-The outcome of a run (`RunResult`: `ok`, `warning`, `error`, `aborted`, `incomplete`) is derived from the log in `log-manager.ts`:
+`packages/shared/src/run-result.ts` derives a run's `RunResult`:
 
-- a `sigint:` tag means `aborted`;
-- `summary:exit:ok` / `warning` map directly; `equal`, `diff`, `nodup`, `dup` and `recovered` count as `ok`; `recoverable` as `warning`; anything else as `error`;
-- no `summary:exit` at all means `error` if there is a `msg:fatal:` line, otherwise `incomplete` (still running or killed).
+| Log | Result |
+|---|---|
+| `sigint:` tag | `aborted` |
+| `summary:exit:` `ok`, `equal`, `diff`, `nodup`, `dup`, `recovered` | `ok` |
+| `summary:exit:` `warning`, `recoverable` | `warning` |
+| Any other `summary:exit` | `error` |
+| No `summary:exit`, but `msg:fatal:` | `error` |
+| Neither | `incomplete` (running or killed); finished `touch` and `smart` runs, which write no `summary:exit`, are `ok` |
 
-Each log's `conf:file` tag links it to a config, which is how the dashboard finds the last sync and scrub of the selected config. The frontend has its own reader for the log viewer (`apps/web/src/lib/log-parse.ts`). Parser tests use real SnapRAID output in `apps/server/src/parsers/__tests__/fixtures/`.
+A log's `conf:file` tag links it to a config, so the dashboard finds its last sync and scrub. The log viewer has its own reader (`apps/web/src/lib/log-parse.ts`). Parser tests use real output in `apps/server/src/parsers/__tests__/fixtures/`.
 
 ## Job runner and live output
 
@@ -223,90 +234,116 @@ sequenceDiagram
   API-->>UI: WS complete
 ```
 
-- Output chunks from stdout and stderr are broadcast to every connected WebSocket client as `output` messages. The last 64 KiB are buffered, so a client that connects while a job runs first gets a `replay` message with the output so far.
-- For progress commands, the executor tails the job's log once per second, parses the newest `run:pos` tag and broadcasts it as `progress`. The current job (`GET /api/snapraid/current-job`) carries the latest progress too.
-- When the job ends, the backend broadcasts `complete` (or `error` if the process could not run at all) and remembers the outcome as the *last job*. Clients that missed the message (reload, reconnect) learn about it from `GET /api/snapraid/last-job`.
-- A job can carry an `afterRun` step that runs before the job is released, e.g. removing the data disk from the config after a successful `sync -E`, or recording a replacement step. Nothing else can start in between.
-- After a manual `sync`, `scrub`, `fix` or `check`, a notification is sent if the settings ask for manual jobs. After `status` or `diff` via `/execute`, a `status` message with the parsed status is broadcast.
+- **Output:** stdout and stderr go to all WebSocket clients as `output`. The last 64 KiB are buffered; a client connecting mid-job first gets them as `replay`.
+- **Progress:** the executor reads the job's log every second and broadcasts the newest `run:pos` as `progress`; `GET /api/snapraid/current-job` carries it too.
+- **End:** `complete` is broadcast (`error` if the process could not run). Clients that missed it ask `GET /api/snapraid/last-job`.
+- **`afterRun`:** a follow-up step before the job is released, so nothing starts in between, e.g. dropping a data disk from the config after a successful `sync -E`.
+- **After manual jobs:** `sync`, `scrub`, `fix` and `check` notify if the settings ask; `status` and `diff` via `/execute` broadcast a `status` message.
 
-The frontend (`apps/web/src/hooks/useJob.tsx`) combines the WebSocket with polling `GET /api/snapraid/current-job` every 5 seconds, so it picks up jobs started elsewhere (another tab, a schedule) and notices jobs that ended while it was disconnected. `apps/web/src/lib/job-tracker.ts` makes sure the end of a job is handled exactly once. The WebSocket client reconnects 3 seconds after the connection drops.
+The frontend (`apps/web/src/hooks/useJob.tsx`) also polls `current-job` every 5 seconds, catching jobs started elsewhere and ones that ended while disconnected; `apps/web/src/lib/job-tracker.ts` handles each end once. The WebSocket reconnects after 3 seconds.
 
 ## Scheduler
 
-`scheduler.ts` keeps one Croner job per enabled schedule; schedules are stored in `schedules.json`. When a schedule fires:
+`scheduler.ts` keeps one Croner job per enabled schedule (stored in `schedules.json`). Due schedules run one after the other. A run that fires:
 
-1. It is **skipped** if a job is already running (`job_running`), if a disk replacement is in progress for its config (`recovery_in_progress`), or, for a sync with a *maximum deleted files* limit, if `diff` fails (`diff_failed`) or reports more deleted files than allowed (`too_many_deleted`). A skip is stored as the schedule's last outcome and can trigger a notification.
-2. Otherwise the steps run one after another: `touch` (if `touchBefore`), the command itself, then `scrub` with the `scrubAfter` arguments. A step that does not end in `ok` or `warning` stops the routine. If a manual job starts between two steps, the next step is not run.
-3. For `smart` schedules the result also updates the SMART history and can send a SMART notification.
-4. The combined outcome (first failure, otherwise `warning` if any step warned) and per-step results are written back to `schedules.json`, and a notification is sent if configured.
+1. waits for a running job, up to 6 hours;
+2. is **skipped**, stored as last outcome and possibly notified, when:
 
-Scheduled jobs run through the same executor as manual ones, so their output, progress and completion reach the UI over the WebSocket. Their `output` messages use `command: "scheduled"` and prefix each chunk with `[Schedule: <id>]`. See [Scheduling](scheduling.md) for the user side.
+    | Reason | Condition |
+    |---|---|
+    | `job_running` | The wait ran out |
+    | `recovery_in_progress` | A disk replacement is in progress for its config |
+    | `disk_missing` | A disk is missing or empty (runs that touch disk files) |
+    | `diff_failed` | A sync with a file limit, and `diff` fails |
+    | `too_many_deleted`, `too_many_updated` | A sync exceeding its *maximum deleted* or *updated files* |
+    | `skipped_once` | *Skip next run* was set (no notification) |
+
+3. runs `touch` (if `touchBefore`), the command, then `scrub` with `scrubAfter` (the extras for syncs only). A step not ending in `ok` or `warning`, or a manual job in between, stops the routine;
+4. for `smart`, updates the SMART history and may notify;
+5. writes the outcome (first failure, else `warning` if any step warned) and step results to `schedules.json` and notifies if configured.
+
+A schedule with `catchUp` whose run was missed while the backend was off runs 5 minutes after start, unless it is due again within an hour.
+
+Scheduled jobs use the same executor, so the UI sees them; their `output` has `command: "scheduled"` and a `[Schedule: <id>]` prefix. User side: [Scheduling](scheduling.md).
 
 ## Storage
 
-Everything lives in the data directory, `SNAPRAID_BASE_PATH`. In the image that is `/app/snapraid`; without the variable the backend uses `../../snapraid` relative to its working directory (`snapraid/` in the repository's root). Relative paths in API requests (e.g. `configPath: "snapraid.conf"`) are resolved against it; absolute paths are used as they are.
+Everything lives in `SNAPRAID_BASE_PATH`: `/app/snapraid` in the image; unset, `../../snapraid` from the backend's working directory (`snapraid/` in the repository's root). Relative paths in API requests (e.g. `configPath: "snapraid.conf"`) resolve against it, absolute ones stay.
 
-| File | Written by |
+| File | Content |
 |---|---|
-| `config.json` | SnapRAID configs known to the UI, log settings |
-| `schedules.json` | Schedules and their last outcome |
-| `notifications.json` | Notification settings |
-| `notifications-state.json` | Which SMART problems were already reported |
-| `maintenance.json` | Docker pause and spindown settings |
-| `paused-containers.json` | Containers paused for the running job, resumed on the next start after a crash |
-| `smart-baseline.json`, `smart-history.json` | CRC baseline and daily SMART values (up to 365 points per disk) |
+| `config.json` | Known SnapRAID configs, log settings |
+| `schedules.json` | Schedules and last outcomes |
+| `notifications.json`, `notifications-state.json` | Notification settings; SMART problems already reported |
+| `monthly-report.json`, `run-history.json` | Monthly report state; job outcomes |
+| `maintenance.json` | Docker pause, spindown, metrics, MCP |
+| `engine.json`, `home-assistant.json` | Engine and Home Assistant settings |
+| `paused-containers.json` | Containers paused for a job, resumed after a crash |
+| `smart-baseline.json`, `smart-history.json` | CRC baseline; daily SMART values (up to 365 per disk) |
 | `usage-history.json` | Daily array usage (up to 730 points per config) |
+| `diff-checks.json` | When a diff last found nothing to sync |
 | `replacements.json` | Disk replacements in progress |
-| `.session-secret` | Random key that signs sessions (only with login enabled) |
-| `auth.json` | Password changed in the UI (hash) and passkeys (only with login enabled) |
+| `config-versions/` | Earlier `snapraid.conf` versions |
+| `.session-secret`, `auth.json` | Session signing key; changed password (hash) and passkeys (login only) |
 | `logs/*.log` | One structured log per job (directory set in `config.json`) |
 
-Writes go through `node:fs`: the JSON state files through `writeTextFileAtomic` (`apps/server/src/system/atomic-write.ts`, a temporary file renamed over the old one), other writes (the SnapRAID configs among them) are plain `writeFile` calls. Most files are read again whenever they are needed. Two things are read only at startup: the log directory and retention settings from `config.json`, and the cron timers, which are rebuilt from `schedules.json` on start, on changes through the API and after a restore. See [Configuration](configuration.md) for details on each file.
+- State files are written with `writeTextFileAtomic` (`apps/server/src/system/atomic-write.ts`: temporary file, then rename).
+- Config edits use `writeConfigFile` (`config/config-file.ts`): the previous version is kept and the file replaced atomically, or overwritten in place where it can't be replaced (e.g. mounted on its own).
+- Most files are re-read when needed. Only at startup: the log directory, and the cron timers from `schedules.json` (also rebuilt on API changes and restores).
+
+Details per file: [Configuration](configuration.md).
 
 ## Frontend
 
-The frontend is a [TanStack Start](https://tanstack.com/start) app with file-based routing. Nitro builds it into `apps/web/.output/`, one fetch handler that the backend loads to render pages on the server and serve the client bundle (see [Container layout](#container-layout)).
+A [TanStack Start](https://tanstack.com/start) app with file-based routing, built by Nitro into `apps/web/.output/` (see [Container layout](#container-layout)).
 
 | Path | Content |
 |---|---|
-| `src/routes/` | Pages: `index.tsx` (dashboard), `smart.tsx`, `schedules.tsx`, `logs.tsx`, `notifications.tsx`, `__root.tsx` (shell, providers) |
-| `src/components/` | Feature components; `components/ui/` holds the shadcn/ui primitives |
-| `src/hooks/` | `queries.ts` (TanStack Query hooks for every endpoint), `useJob.tsx` (running job state), `useSelectedConfig.tsx`, `useAppShell.tsx` |
-| `src/lib/api/` | Thin `fetch` wrappers per area, the WebSocket client and error localization |
-| `src/lib/` | Command definitions, log parsing, progress, theme, i18n helper, navigation |
-| `src/server.ts` | Server entry; runs the Paraglide middleware so SSR renders the user's language |
+| `src/routes/` | One file per page (`index.tsx` is the dashboard); `__root.tsx`: shell, providers |
+| `src/components/` | Feature components; `components/ui/`: shadcn/ui primitives |
+| `src/hooks/` | `queries/` (TanStack Query hooks), `useJob.tsx` (running job), `useSelectedConfig.tsx`, `useAppShell.tsx` |
+| `src/lib/api/` | `fetch` wrappers, WebSocket client, error localization |
+| `src/lib/` | Commands, log parsing, progress, theme, i18n, navigation |
+| `src/server.ts` | Server entry; Paraglide middleware for SSR in the user's language |
 
-In production the API base is `/api` and the WebSocket URL is `/ws` (same origin, the backend serves the frontend). In development the frontend calls `http://localhost:8080/api` and `ws://localhost:8080/ws` directly (`src/lib/api/constants.ts`). Every request is sent with `credentials: 'include'`; a `401` fires a `snapraid:unauthorized` event that brings back the login page.
-
-Server state is managed with TanStack Query. Only the array status is persisted to `localStorage`, so the dashboard shows the last known status immediately after a reload. The theme preference is stored in `localStorage` and, with the system's *reduce motion*, applied by an inline script before the first paint. The app is also an installable PWA (`vite-plugin-pwa`); pages and API data are deliberately not cached.
+- **API address:** `/api` and `/ws` in production; `http://localhost:8080/api` and `ws://localhost:8080/ws` in development (`src/lib/api/constants.ts`).
+- **Auth:** requests use `credentials: 'include'`; a `401` fires `snapraid:unauthorized`, which shows the login page.
+- **State:** TanStack Query. Of it only the array status is persisted to `localStorage`, shown right after a reload.
+- **Theme:** from `localStorage`; an inline script applies it and *reduce motion* before the first paint.
+- **PWA** (`vite-plugin-pwa`): installable; pages and API data are deliberately not cached.
 
 ## Internationalization
 
-UI texts live in `apps/web/messages/{en,de,it}.json` and are compiled by [Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) into `apps/web/src/paraglide/` (generated, not committed). Components call `m.key()`. The language is resolved in this order: an explicit choice (cookie), the browser language, English.
+UI texts in `apps/web/messages/{en,de,it}.json` are compiled by [Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) into `apps/web/src/paraglide/` (generated, not committed); components call `m.key()`. Language: explicit choice (cookie), else browser language, else English.
 
-The backend does not know the viewer's language. For errors a user can run into, it sends a marked key instead of text: `msg("server_error_job_running")` from `packages/shared/src/i18n.ts` produces `\u0002["server_error_job_running",{}]\u0003`. The frontend (`apps/web/src/lib/i18n.ts`, `localizeServer()`) replaces such markers with the translated message; plain text, such as SnapRAID's own output, passes through unchanged. Some validation errors for malformed requests are plain English strings.
+The backend does not know the viewer's language:
 
-Notifications are the exception: they leave the server by e-mail, ntfy or webhook in the language set in the notification settings (`apps/server/src/notifications/notification-events.ts`).
+- User-facing errors are marked keys: `msg("server_error_job_running")` (`packages/shared/src/i18n.ts`) produces `\u0002["server_error_job_running",{}]\u0003`, which `localizeServer()` (`apps/web/src/lib/i18n.ts`) translates.
+- Plain text, such as SnapRAID's output and some validation errors for malformed requests, passes through.
+- Notifications leave the server in the language from their settings (`apps/server/src/notifications/notification-events.ts`).
 
-See [Development](development.md#translations) for how to add or change texts.
+To add or change texts, see [Development](development.md#translations).
 
 ## API reference
 
-All endpoints are under `/api` and exchange JSON unless noted otherwise. With the login enabled, every endpoint except `/api/auth/*` requires the session cookie. Errors come back as `{"error": "…"}` with a 4xx or 5xx status; the message may be a marked i18n key (see [above](#internationalization)).
+All endpoints are under `/api` and use JSON unless noted. With login enabled they need the session cookie (exceptions: [Backend](#backend)). Errors are `{"error": "…"}` with a 4xx or 5xx status, possibly a marked [i18n key](#internationalization).
 
-Most endpoints that work on a SnapRAID config take its path: as the `path` query parameter for `GET`/`DELETE`, or as `configPath` in the JSON body for `POST`. The path is the one stored in `config.json` (relative to the data directory, or absolute). Response types refer to the interfaces in `packages/shared/src/types.ts`.
+A SnapRAID config is addressed by its path as stored in `config.json` (relative to the data directory, or absolute): query `path` for `GET`/`DELETE`, body `configPath` for `POST`. Response types are in `packages/shared/src/types.ts`.
 
 > [!NOTE]
-> The API is the internal interface between the frontend and the backend, not a versioned public API. It can change between releases.
+> This is the internal interface of the frontend, not a versioned public API. It can change between releases.
 
 ### General and auth
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| GET | `/api/health` | Health check, also of the image's `HEALTHCHECK`; open with the login enabled | `{status: "ok", service: "SnapRAID Backend"}` |
-| GET | `/api/auth/session` | Current login state | `AuthSession`: `{enabled, authenticated, username?}`. With login disabled: `{enabled: false, authenticated: true}` |
-| POST | `/api/auth/login` | Log in, sets the session cookie | Body `{username, password}`. `401` on wrong credentials, `429` with `Retry-After` header and `{retryAfter}` after 5 failures within 15 minutes. Only exists with login enabled |
-| POST | `/api/auth/logout` | Clear the session cookie | Only exists with login enabled |
+| GET | `/api/health` | Health check (image `HEALTHCHECK`), open with login | `{status: "ok", service: "SnapRAID Backend"}` |
+| GET | `/api/auth/session` | Login state | `AuthSession`: `{enabled, authenticated, username?, passkeys?}`. Login off: `{enabled: false, authenticated: true}` |
+| POST | `/api/auth/login` | Log in, set the cookie | Body `{username, password}`. `401` if wrong; `429` with `Retry-After` and `{retryAfter}` after 5 failures in 15 minutes. Only with login |
+| POST | `/api/auth/logout` | Clear the cookie | Only with login |
+| POST | `/api/auth/password` | Change the password, ending other sessions | Body `{current, next}` (at least 12 characters). Only with login |
+| GET, POST | `/api/auth/passkeys` | List or register passkeys (challenge: `POST …/passkeys/options` with `{password}`) | `PATCH`, `DELETE …/passkeys/:id` rename, remove. Only with login |
+| POST | `/api/auth/passkey/options`, `/api/auth/passkey/login` | Sign in with a passkey | Only with login |
 
 ### App configuration and backup
 
@@ -314,74 +351,74 @@ Most endpoints that work on a SnapRAID config take its path: as the `path` query
 |---|---|---|---|
 | GET | `/api/config` | Load `config.json` | `AppConfig` |
 | POST | `/api/config` | Overwrite `config.json` | Body: `AppConfig` |
-| POST | `/api/config/add` | Add an existing SnapRAID config file | Body `{name, path, enabled?}`. `400` if the file does not exist or is already added. Returns `{success, config}` |
-| POST | `/api/config/create` | Create a new config file in the data directory from a template and add it | Body `{name, fileName}` (letters, digits, `_`, `.`, `-`; `.conf` is appended if missing). `409` if the file exists. Returns `{success, config, path}` |
+| POST | `/api/config/add` | Add an existing config file | Body `{name, path, enabled?}`. `400` if missing or already added. Returns `{success, config}` |
+| POST | `/api/config/create` | Create a config from a template in the data directory | Body `{name, fileName}` (letters, digits, `_`, `.`, `-`; `.conf` appended if missing). `409` if it exists. Returns `{success, config, path}` |
 | POST | `/api/config/update` | Rename or enable/disable a config | Body `{path, name?, enabled?}` |
 | POST | `/api/config/remove` | Remove a config from the UI; the file is kept | Body `{path}` |
-| GET | `/api/config/check` | Whether each config file exists and what it contains | `ConfigFileCheck[]`: `{path, exists, dataDisks, parityLevels, contentFiles, error?}` |
+| GET | `/api/config/check` | Which config files exist and what they contain | `ConfigFileCheck[]`: `{path, exists, dataDisks, parityLevels, contentFiles, error?}` |
 | GET | `/api/config/base-path` | The data directory | `{basePath}` |
-| GET | `/api/config/backup` | Download settings, histories and SnapRAID configs as one file | `SettingsBackup` as attachment `snapraid-ui-backup-YYYY-MM-DD.json` |
-| POST | `/api/config/restore` | Write a backup back and reload the schedules | Body: `SettingsBackup`. Returns `{restored, skipped}`. Only configs inside the data directory are restored |
+| GET | `/api/config/backup` | Settings, histories and configs as one file | `SettingsBackup`, attachment `snapraid-ui-backup-YYYY-MM-DD.json` |
+| POST | `/api/config/restore` | Restore a backup, reload schedules | Body `SettingsBackup`. Returns `{restored, skipped}`. Configs outside the data directory are not restored |
 
 ### Filesystem
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| GET | `/api/filesystem/browse` | List a directory (for the file and directory pickers) | Query `path` (default: data directory), `filter` = `conf` (directories and `.conf` files, default) or `directories`. Returns `{path, entries: [{name, isDirectory, path}]}` |
-| GET | `/api/filesystem/read` | Read a text file | Query `path`. Returns `{content}` |
-| GET | `/api/filesystem/versions` | Earlier versions of a SnapRAID config | Query `path`. Returns `ConfigVersion[]`, newest first |
-| POST | `/api/filesystem/write` | Write a text file (used by the config text editor) | Body `{path, content}` |
+| GET | `/api/filesystem/browse` | List a directory (pickers) | Query `path` (default: data directory), `filter` = `conf` (directories and `.conf` files, default) or `directories`. Returns `{path, entries: [{name, isDirectory, path}]}` |
+| GET | `/api/filesystem/read` | Read a SnapRAID config of the UI (`403` for other files) | Query `path`. Returns `{content}` |
+| GET | `/api/filesystem/versions` | Earlier versions of such a config | Query `path`. Returns `ConfigVersion[]`, newest first |
+| POST | `/api/filesystem/write` | Write such a config (text editor) | Body `{path, content}` |
 
 ### Jobs
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| POST | `/api/snapraid/execute` | Start a SnapRAID command as a background job | Body `{command, configPath, args?}`. `command` is a `SnapRaidCommand` (`sync`, `scrub`, `check`, `fix`, `touch`, `status`, `diff`, …), `args` are extra SnapRAID arguments, e.g. `["-p", "new"]`, `["-h"]` or `["--force-empty"]`. `409` if a job is running. Output arrives over the [WebSocket](#websocket) |
-| GET | `/api/snapraid/current-job` | The running job, or `null` | `RunningJob`: `{command, configPath, startTime, processId, aborting?, logFile?, progress?}` |
-| GET | `/api/snapraid/last-job` | Outcome of the last finished job, or `null` | `FinishedJob`: `{command, processId, exitCode, aborted, error?, forceOption?, finishedAt}` |
-| POST | `/api/snapraid/abort` | Abort the running job (SIGINT) | `404` if no job runs. Returns `{success}` |
-| POST | `/api/snapraid/restore` | Bring files back as they were at the last sync (`fix -d <disk> -f /<path>`), one job per disk | Body `{configPath, files: [{disk, path}]}` with the paths from `diff`, at most 1000. `202`; `409` if a job is running. Stops after a failed fix |
-| POST | `/api/snapraid/heal` | Repair the bad blocks (`fix -e`), then check them again (`scrub -p bad`), two jobs one after the other | Body `{configPath}`. `202`; `409` if a job is running. The scrub only follows a successful fix and only when no other job started in between |
-| GET | `/api/snapraid/history` | Results of the last 50 jobs started through `/execute` or the wizards since the backend started (in memory) | `CommandOutput[]` |
+| POST | `/api/snapraid/execute` | Start a job | Body `{command, configPath, args?}`: `command` is a `SnapRaidCommand` (`sync`, `scrub`, `check`, `fix`, `touch`, `status`, `diff`, …), `args` extra SnapRAID arguments, e.g. `["-p", "new"]`, `["-h"]` or `["--force-empty"]`. `409` if a job runs. Output via [WebSocket](#websocket) |
+| GET | `/api/snapraid/current-job` | Running job or `null` | `RunningJob`: `{command, configPath, startTime, processId, aborting?, logFile?, progress?}` |
+| GET | `/api/snapraid/last-job` | Last finished job or `null` | `FinishedJob`: `{command, processId, exitCode, aborted, error?, forceOption?, finishedAt}` |
+| POST | `/api/snapraid/abort` | Abort the job (SIGINT) | `404` if none. Returns `{success}` |
+| POST | `/api/snapraid/restore` | Restore files as at the last sync (`fix -d <disk> -f /<path>`), one job per disk | Body `{configPath, files: [{disk, path}]}`, paths from `diff`, at most 1000. `202`; `409` if a job runs. Stops after a failed fix |
+| POST | `/api/snapraid/heal` | Repair bad blocks (`fix -e`), then `scrub -p bad` | Body `{configPath}`. `202`; `409` if a job runs. Scrubs only after a successful fix and if no other job started |
+| GET | `/api/snapraid/history` | Last 50 jobs from `/execute` and wizards since start (in memory) | `CommandOutput[]` |
 
 ### Status and reports
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| GET | `/api/snapraid/status` | Run `snapraid status` and parse it; also records the daily usage point | Query `path`. Returns `{status: SnapRaidStatus, timestamp, exitCode}`. `409` with `busy: true` while a job runs or another process holds SnapRAID's lock. Without `path`: the parsed last status from the in-memory history |
-| GET | `/api/snapraid/last-runs` | Last sync, scrub and fix of a config, from the logs | Query `path`. Returns `LastRuns` |
-| GET | `/api/snapraid/diff` | Run `snapraid diff` (sync preview, Changes page) | Query `path`. Returns `DiffReport` with file list and counts; new and changed files carry their `size` (up to 50,000 of them) |
-| GET | `/api/snapraid/list` | Run `snapraid list` | Query `path`. Returns `ListReport` |
-| GET | `/api/snapraid/protected-files` | A folder of the protected files, or a search in them | Query `path` and `folder` (empty: the top) or `search`. Returns `ProtectedFolder` or `ProtectedSearch`, 200 files at most. The list stays in memory for 10 minutes and is read again after a sync |
-| GET | `/api/snapraid/dup` | Duplicate files from the content file's hashes | Query `path`. Returns `DupReport`; a copy or original no longer on its disk is marked `gone` / `originalGone` |
-| POST | `/api/snapraid/duplicates/delete` | Delete duplicates, each only while it and the copy that stays are unchanged since the last sync | Body `{configPath, files: [{disk, path, keepDisk, keepPath, size}]}`, at most 5000. Runs `diff` first; returns `{deleted, skipped: [{disk, path, reason}]}` with `reason` `changed_since_sync`, `missing`, `size_differs`, `kept_copy_deleted`, `outside_disk`, `unknown_disk` or `failed`. `409` if a job is running |
-| GET | `/api/snapraid/devices` | Run `snapraid devices` | Query `path`. Returns `DevicesReport` |
-| GET | `/api/snapraid/check-report` | Files the last `check` of a config found, read from its log | Query `path`. Returns `CheckReport`; `404` if there was no check yet |
-| GET | `/api/snapraid/usage-history` | Daily usage of the array | Query `path`. Returns `UsagePoint[]` |
-| GET | `/api/snapraid/parity-usage` | Size and free space of the parity disks | Query `path`. Returns `ParityLevelUsage[]` |
-| GET | `/api/snapraid/data-disk-usage` | Size and free space of the data disks | Query `path`. Returns `DataDiskUsage[]` |
+| GET | `/api/snapraid/status` | Run and parse `snapraid status`; records daily usage | Query `path`. Returns `{status: SnapRaidStatus, timestamp, exitCode}`. `409` with `busy: true` if a job or another process holds the lock. Without `path`: last status in the history |
+| GET | `/api/snapraid/last-runs` | Last sync, scrub and fix, from the logs | Query `path`. Returns `LastRuns` |
+| GET | `/api/snapraid/diff` | `snapraid diff` (Changes page) | Query `path`. Returns `DiffReport`; new and changed files carry `size` (up to 50,000) |
+| GET | `/api/snapraid/list` | `snapraid list` | Query `path`. Returns `ListReport` |
+| GET | `/api/snapraid/protected-files` | Folder or search of the protected files | Query `path` and `folder` (empty: top) or `search`. Returns `ProtectedFolder` or `ProtectedSearch`, at most 200 files. Cached 10 minutes, re-read after a sync |
+| GET | `/api/snapraid/dup` | Duplicates by content hash | Query `path`. Returns `DupReport`; vanished copies or originals are marked `gone` / `originalGone` |
+| POST | `/api/snapraid/duplicates/delete` | Delete duplicates, only if both copies are unchanged since the last sync | Body `{configPath, files: [{disk, path, keepDisk, keepPath, size}]}`, at most 5000. Runs `diff` first; returns `{deleted, skipped: [{disk, path, reason}]}`, `reason`: `changed_since_sync`, `missing`, `size_differs`, `kept_copy_deleted`, `outside_disk`, `unknown_disk` or `failed`. `409` if a job runs |
+| GET | `/api/snapraid/devices` | `snapraid devices` | Query `path`. Returns `DevicesReport` |
+| GET | `/api/snapraid/check-report` | Findings of the last `check`, from its log | Query `path`. Returns `CheckReport`; `404` if none yet |
+| GET | `/api/snapraid/usage-history` | Daily array usage | Query `path`. Returns `UsagePoint[]` |
+| GET | `/api/snapraid/parity-usage` | Parity disk size and free space | Query `path`. Returns `ParityLevelUsage[]` |
+| GET | `/api/snapraid/data-disk-usage` | Data disk size and free space | Query `path`. Returns `DataDiskUsage[]` |
 
 ### SMART and power state
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| GET | `/api/snapraid/smart` | Run `snapraid smart`; applies the CRC baseline and records the daily SMART history | Query `path`. Returns `SmartReport`: `{disks, arrayFailureProbability, timestamp, rawOutput}` |
+| GET | `/api/snapraid/smart` | `snapraid smart`, with CRC baseline; records daily history | Query `path`. Returns `SmartReport`: `{disks, arrayFailureProbability, timestamp, rawOutput}` |
 | GET | `/api/snapraid/smart-history` | Daily SMART values per disk | Query `path` |
-| GET | `/api/snapraid/smart-selftest` | Self-test status and log per disk; disks in standby are not woken | Query `path`. Returns `DiskSelfTest[]` |
-| POST | `/api/snapraid/smart-selftest` | Start or stop self-tests | Body `{configPath, disks, action}` with `action` `short`, `long` or `abort`. `409` while a job runs (not for `abort`). Returns `{failed: [{disk, error}]}` |
-| GET | `/api/snapraid/probe` | Power state of the disks (`snapraid probe`) | Query `path`. Returns `ProbeReport`. `400` with `unsupported: true` if probing is not supported |
-| POST | `/api/snapraid/power` | Spin disks up or down (`snapraid up` / `down`, always through the CLI) | Body `{configPath, action: "up" \| "down", disks?}`, no disks for the whole array. `409` while a job runs; `500` with SnapRAID's last line when it failed |
+| GET | `/api/snapraid/smart-selftest` | Self-test status and log; does not wake disks | Query `path`. Returns `DiskSelfTest[]` |
+| POST | `/api/snapraid/smart-selftest` | Start or stop self-tests | Body `{configPath, disks, action}`, `action`: `short`, `long`, `abort`. `409` while a job runs (not for `abort`). Returns `{failed: [{disk, error}]}` |
+| GET | `/api/snapraid/probe` | Power state (`snapraid probe`) | Query `path`. Returns `ProbeReport`. `400` with `unsupported: true` if unsupported |
+| POST | `/api/snapraid/power` | Spin up or down (`snapraid up` / `down`, always CLI) | Body `{configPath, action: "up" \| "down", disks?}`; no `disks` = whole array. `409` while a job runs; `500` with SnapRAID's last line on failure |
 
-In demo mode (`SNAPRAID_DEMO=1`), `smart` and `probe` return generated values instead of running SnapRAID, and `status` gets the sizes and scrub state of the demo disks.
+In demo mode (`SNAPRAID_DEMO=1`), `smart` and `probe` return generated values, and `status` shows the demo disks' sizes and scrub state.
 
 ### SnapRAID config editing
 
-All of these take `configPath` in the body, edit the `snapraid.conf` line by line and return `{success, config: ParsedSnapRaidConfig}`.
+The editing calls (`add-*`, `remove-*`, `set-*`, `smartignore`) take `configPath` in the body, edit `snapraid.conf` line by line and return `{success, config: ParsedSnapRaidConfig}`.
 
 | Method | Path | Purpose | Key params |
 |---|---|---|---|
 | GET | `/api/snapraid/parse` | Parse a config file | Query `path`. Returns `ParsedSnapRaidConfig` (no wrapper) |
-| POST | `/api/snapraid/validate` | Check a config by running `snapraid status` | Body `{configPath}`. Returns `{valid, exitCode, output}` |
+| POST | `/api/snapraid/validate` | Check a config with `snapraid status` | Body `{configPath}`. Returns `{valid, exitCode, output}` |
 | POST | `/api/snapraid/add-data-disk` | Add a `data` line, plus a `content` line in the disk's root | `diskName`, `diskPath` |
 | POST | `/api/snapraid/add-parity-disk` | Add the next parity level (`parity`, `2-parity` … up to 6) | `parityPath` (must end in `.parity`) |
 | POST | `/api/snapraid/remove-disk` | Remove the highest parity level | `diskType: "parity"`, `level?`. Data disks use `remove-data-disk` |
@@ -391,16 +428,17 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 | POST | `/api/snapraid/remove-content` | Remove a `content` file | `contentPath` |
 | POST | `/api/snapraid/set-pool` | Set or remove (empty value) the `pool` directory | `poolPath` |
 | POST | `/api/snapraid/set-option` | Set or remove (`value: null`) `autosave` or `blocksize` | `option`, `value` (positive integer or `null`) |
+| POST | `/api/snapraid/smartignore` | Ignore a SMART attribute, or stop ignoring it | `disk` (`*`: all), `attribute`, `ignore` |
 
 ### Disk wizards
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| POST | `/api/snapraid/remove-data-disk` | Point the disk at an empty directory and start `sync -E`; after a successful sync the disk is removed from the config | Body `{configPath, diskName}`. `409` if a job runs |
-| GET | `/api/snapraid/replace-disk` | Replacement in progress for a config, or `null` | Query `path`. Returns `DiskReplacement` |
-| POST | `/api/snapraid/replace-disk` | Point the disk at its new location and start `fix -d <disk>` | Body `{configPath, diskName, newPath}`. The new directory must exist. `409` if a job or another replacement runs |
-| POST | `/api/snapraid/replace-disk/step` | Run a step again or the next one | Body `{configPath, step}` with `step` = `fix`, `check` (`check -a -d`, data disks only) or `sync`; `fix` must have run first |
-| DELETE | `/api/snapraid/replace-disk` | Close a finished replacement or give up; the config keeps the new path | Query `path` |
+| POST | `/api/snapraid/remove-data-disk` | Point the disk at an empty directory, start `sync -E`, remove it from the config on success | Body `{configPath, diskName}`. `409` if a job runs |
+| GET | `/api/snapraid/replace-disk` | Replacement in progress or `null` | Query `path`. Returns `DiskReplacement` |
+| POST | `/api/snapraid/replace-disk` | Point the disk at its new location, start `fix -d <disk>` | Body `{configPath, diskName, newPath}`; the directory must exist. `409` if a job or another replacement runs |
+| POST | `/api/snapraid/replace-disk/step` | Run a step again or the next one | Body `{configPath, step}`: `fix`, `check` (`check -a -d`, data disks only) or `sync`; `fix` first |
+| DELETE | `/api/snapraid/replace-disk` | Close or give up; the config keeps the new path | Query `path` |
 
 ### Logs
 
@@ -410,7 +448,7 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 | GET | `/api/logs/:filename` | Content of a log file | Returns `text/plain`; `404` if missing |
 | DELETE | `/api/logs/:filename` | Delete a log file | |
 | POST | `/api/logs/rotate` | Apply the retention from `config.json` now | Returns `{success, deleted}` |
-| PUT | `/api/logs/retention` | Change the retention | Body `{maxFiles, maxAge}`, `0` for no limit |
+| PUT | `/api/logs/retention` | Change the retention | Body `{maxFiles, maxAge}`: whole numbers up to 100000, `0` = no limit |
 
 ### Schedules
 
@@ -418,22 +456,22 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 |---|---|---|---|
 | GET | `/api/schedules` | All schedules | `Schedule[]` |
 | GET | `/api/schedules/:id` | One schedule | `404` if unknown |
-| POST | `/api/schedules` | Create a schedule | Body: `name`, `command`, `configPath`, `cronExpression` (required); `args`, `maxDeletedFiles`, `maxUpdatedFiles`, `touchBefore`, `scrubAfter`, `enabled` (optional). Returns `201` with the `Schedule`; `400` on an invalid cron expression |
-| PUT | `/api/schedules/:id` | Update fields of a schedule | Body: partial `Schedule`, e.g. `{skipNext: true}` to skip the next timed run once |
-| POST | `/api/schedules/:id/run` | Run a schedule once now, with its routine and checks, also a disabled one | `202`; `404` if unknown, `409` if a job is running |
+| POST | `/api/schedules` | Create | Body: `name`, `command`, `configPath`, `cronExpression` (required); `args`, `maxDeletedFiles`, `maxUpdatedFiles`, `catchUp`, `touchBefore`, `scrubAfter`, `enabled` (optional). `201` with the `Schedule`; `400` on invalid cron |
+| PUT | `/api/schedules/:id` | Update fields | Partial `Schedule`, e.g. `{skipNext: true}` skips the next timed run |
+| POST | `/api/schedules/:id/run` | Run now with routine and checks, even if disabled | `202`; `404` if unknown, `409` if a job runs |
 | DELETE | `/api/schedules/:id` | Delete a schedule | |
 | POST | `/api/schedules/:id/toggle` | Enable or disable a schedule | Returns the updated `Schedule` |
-| GET | `/api/schedules/next-runs` | Next run time per active schedule | `{[id]: ISO string \| null}`. Registered after `/:id`, so requests currently resolve to `GET /api/schedules/:id`; use the `nextRun` field of each schedule instead |
+| GET | `/api/schedules/next-runs` | Next run per active schedule | `{[id]: ISO string \| null}`. Registered after `/:id`, so requests resolve to `GET /api/schedules/:id`; use each schedule's `nextRun` |
 
 ### Notifications
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| GET | `/api/notifications` | Notification settings with the SMTP password and ntfy token masked | `NotificationSettings` |
-| PUT | `/api/notifications` | Save settings; a masked secret keeps the stored value | Body: `NotificationSettings`. `400` if invalid |
-| POST | `/api/notifications/test` | Send a test message with the given, possibly unsaved settings | Body `{settings, channel?}` with `channel` = `email`, `ntfy` or `webhook` (default: all enabled channels). Returns `NotificationTestResult[]` |
-| POST | `/api/notifications/report` | Send the report of the last 30 days, with the saved settings | Returns the result per channel |
-| POST | `/api/notifications/heartbeat` | Ping the heartbeat URL of the given, possibly unsaved settings | Body `{settings}`. Returns `{ok, error?}` |
+| GET | `/api/notifications` | Settings, SMTP password and ntfy token masked | `NotificationSettings` |
+| PUT | `/api/notifications` | Save; a masked secret keeps the stored value | Body `NotificationSettings`. `400` if invalid |
+| POST | `/api/notifications/test` | Test message with given, possibly unsaved settings | Body `{settings, channel?}`: `email`, `ntfy` or `webhook` (default: all enabled). Returns `NotificationTestResult[]` |
+| POST | `/api/notifications/report` | Send the last 30 days' report (saved settings) | Result per channel |
+| POST | `/api/notifications/heartbeat` | Ping the heartbeat URL (possibly unsaved) | Body `{settings}`. Returns `{ok, error?}` |
 
 ### Automation
 
@@ -441,21 +479,21 @@ All of these take `configPath` in the body, edit the `snapraid.conf` line by lin
 |---|---|---|---|
 | GET | `/api/maintenance` | Docker pause, spindown, metrics and MCP settings | `MaintenanceSettings` |
 | PUT | `/api/maintenance` | Save settings | Body: `MaintenanceSettings`. `400` if invalid |
-| GET | `/api/maintenance/containers` | Containers on the Docker socket | Query `socket` (default: the saved one). Returns `DockerContainersReport`, `available: false` with the error when the socket can't be reached |
-| GET | `/api/maintenance/spindown` | Disks the spindown watches, their last activity and when they were spun down | `SpindownStatus` |
-| GET | `/api/setup/mounts` | Mounted filesystems the setup wizard offers as disks | `MountCandidate[]`: `{path, device, fstype, totalBytes, usedBytes, freeBytes, empty, snapraidFiles}`, from `df`, without virtual filesystems, system directories and files |
-| POST | `/api/setup/create` | Write the `snapraid.conf` of a new array into the data folder and add it | Body `{name, fileName, setup: {dataDisks: [{name, path}], parityPaths}}`. `400` with `problems` if the setup is incomplete or a path is no directory, `409` if the file exists. Returns `201` with `{path}` |
-| GET | `/api/home-assistant` | Home Assistant settings without the broker password, and the connection | `{settings: HomeAssistantSettings, status: {connected, error?, publishedAt?}}` |
-| PUT | `/api/home-assistant` | Save and reconnect | Body: `HomeAssistantSettings`; a masked password keeps the stored one. `400` if invalid |
-| POST | `/api/home-assistant/test` | Connect to the broker with the given, possibly unsaved settings | Returns `{ok, error?}` |
-| GET | `/api/metrics` | Prometheus metrics, see [Automation](automation.md#prometheus-metrics) | Text exposition format. Not behind the login; `Authorization: Bearer <token>` when a token is set (`401` otherwise), `404` while switched off |
-| POST | `/api/mcp` | MCP over Streamable HTTP for AI agents, see [Automation](automation.md#ai-agents-mcp) | Stateless, JSON responses. Not behind the login; always `Authorization: Bearer <token>` (`401` otherwise), `404` while switched off |
+| GET | `/api/maintenance/containers` | Containers on the Docker socket | Query `socket` (default: saved). Returns `DockerContainersReport`; `available: false` with the error if unreachable |
+| GET | `/api/maintenance/spindown` | Watched disks, last activity, spin-down time | `SpindownStatus` |
+| GET | `/api/setup/mounts` | Filesystems the setup wizard offers as disks | `MountCandidate[]`: `{path, device, fstype, totalBytes, usedBytes, freeBytes, empty, snapraidFiles}` from `df`, without virtual filesystems, system directories and files |
+| POST | `/api/setup/create` | Write a new array's `snapraid.conf` into the data directory and add it | Body `{name, fileName, setup: {dataDisks: [{name, path}], parityPaths}}`. `400` with `problems` if incomplete or a path is no directory, `409` if the file exists. `201` with `{success, path}` |
+| GET | `/api/home-assistant` | Settings (no broker password) and connection | `{settings: HomeAssistantSettings, status: {connected, error?, publishedAt?}}` |
+| PUT | `/api/home-assistant` | Save and reconnect | Body `HomeAssistantSettings`; a masked password keeps the stored one. `400` if invalid |
+| POST | `/api/home-assistant/test` | Connect with given, possibly unsaved settings | `{ok, error?}` |
+| GET | `/api/metrics` | Prometheus metrics, see [Automation](automation.md#prometheus-metrics) | Text exposition format. No login; `Authorization: Bearer <token>` if a token is set (`401` otherwise), `404` while off |
+| POST | `/api/mcp` | MCP over Streamable HTTP for AI agents, see [Automation](automation.md#ai-agents-mcp) | Stateless, JSON responses. No login; always `Authorization: Bearer <token>` (`401` otherwise), `404` while off |
 
 See [Notifications](notifications.md) for the settings and the webhook payload.
 
 ## WebSocket
 
-Connect to `/ws` on the address of the UI. With the login enabled, the session cookie is required for the upgrade. The connection is server-to-client only: the backend ignores anything a client sends. Every message is a JSON object with a `type`:
+Connect to `/ws` on the UI's address; with login enabled, the upgrade needs the session cookie, and foreign origins get `403`. Server-to-client only: client messages are ignored. Every message is JSON with a `type`:
 
 | `type` | When | Fields |
 |---|---|---|
