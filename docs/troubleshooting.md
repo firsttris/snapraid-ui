@@ -4,91 +4,79 @@ description: "Fix common problems with SnapRAID UI: paths, missing status, locke
 
 # Troubleshooting
 
-Common problems and how to fix them. If your problem is not listed, check the container log (`docker logs snapraid-ui`, or `journalctl -u snapraid-ui` [without Docker](installation.md#without-docker)) and the [log history](logs.md) of the failed run first; SnapRAID's own messages usually name the cause.
-
-- [Setup and paths](#setup-and-paths)
-- [Status, reports and SnapRAID version](#status-reports-and-snapraid-version)
-- [Jobs and locking](#jobs-and-locking)
-- [Safety stops](#safety-stops)
-- [Scheduled jobs were skipped](#scheduled-jobs-were-skipped)
-- [SMART and disk power state](#smart-and-disk-power-state)
-- [Recover files](#recover-files)
-- [Config editor and disk wizards](#config-editor-and-disk-wizards)
-- [Login](#login)
-- [Other](#other)
-- [Getting help](#getting-help)
+Find your message or symptom below. Not listed? Check the [log history](logs.md) of the failed run and the container log (`docker logs snapraid-ui`, or `journalctl -u snapraid-ui` [without Docker](installation.md#without-docker)); SnapRAID's messages usually name the cause.
 
 ## Setup and paths
 
 ### The configuration shows "File not found"
 
-The UI looks for the file **inside the container**. On the first start it creates an entry *Default* that points to `snapraid.conf` in the data folder (`/app/snapraid` in the Docker image, i.e. the folder you mounted there).
+The UI looks for the file **inside the container**. The first start creates an entry *Default* for `snapraid.conf` in the data folder (`/app/snapraid` in the Docker image).
 
-- Copy your `snapraid.conf` into that folder, **or**
-- mount the file into the container (e.g. `-v /etc/snapraid.conf:/etc/snapraid.conf`) and add it in *Manage arrays* with **Add existing file**. You can remove the *Default* entry afterwards.
+- Copy your `snapraid.conf` into the folder mounted there, **or**
+- mount the file (e.g. `-v /etc/snapraid.conf:/etc/snapraid.conf`) and add it with **Add existing file** in *Manage arrays*. Then you can remove *Default*.
 
 See [Configurations and disks](disks.md#managing-arrays).
 
 ### Validation fails or a sync complains about missing disks
 
-The paths in `snapraid.conf` must exist inside the container. Mount every data, parity and content location **at the same path as on the host**:
+Mount every data, parity and content location **at the same path as on the host**:
 
 ```bash
 -v /mnt/disk1:/mnt/disk1 \
 -v /mnt/parity:/mnt/parity \
 ```
 
-Parity and content locations must be writable. Check what the container sees with:
+Parity and content locations must be writable. See what the container sees:
 
 ```bash
 docker exec snapraid-ui ls /mnt/disk1
 ```
 
-If a disk is mounted on the host only after the container started, the container may still see the empty mount point. Restart the container after mounting disks.
+Mounted a disk after the container started? Restart the container, or it may still see an empty mount point.
 
 ### "Config file not found: …" when adding a file
 
-The path does not exist in the container, or is not a regular file. Relative paths are resolved against the data folder, absolute paths are taken as they are. Use **Browse...** to see what the container sees.
+The path is not a file inside the container. Relative paths start at the data folder. Use **Browse...** to see what the container sees.
 
 ## Status, reports and SnapRAID version
 
 ### The dashboard, reports or notifications stay empty
 
-The UI reads SnapRAID's structured log, which exists only since **SnapRAID 14.0**. If you set `SNAPRAID_BIN` to your own binary, check its version:
+The UI needs **SnapRAID 14.0** or newer. If you set `SNAPRAID_BIN`, check the version:
 
 ```bash
 docker exec snapraid-ui sh -c '"${SNAPRAID_BIN:-snapraid}" --version'
 ```
 
-If it is older than 14.0, remove `SNAPRAID_BIN` and the binary mount to use the bundled SnapRAID. Distribution packages are usually too old (Debian 13: 12.4, Ubuntu 24.04 LTS: 12.3). See [Installation](installation.md).
+Older? Remove `SNAPRAID_BIN` and the binary mount to use the bundled SnapRAID. Distribution packages are usually too old (Debian 13: 12.4, Ubuntu 24.04 LTS: 12.3). See [Installation](installation.md).
 
 ### Logs or history from before the UI are missing
 
-The UI only knows runs it started itself. Runs from host cron jobs or the command line do not appear in the [log history](logs.md).
+The [log history](logs.md) only has runs the UI started, not host cron jobs or the command line.
 
 ## Jobs and locking
 
 ### "Another job is already running" / "SnapRAID is busy with another job"
 
-The UI runs one SnapRAID job at a time. Wait until the running job has finished (the header shows it), or abort it from the dashboard.
+One job runs at a time. Wait for it (the header shows it), or abort it from the dashboard.
 
 ### "SnapRAID is already in use"
 
-Another SnapRAID process holds the lock on the array, but it was not started by the UI. Usually this is a cron job or a manual run on the host. Wait for it to finish, then move the cron jobs to the UI's [scheduler](scheduling.md), so that only one SnapRAID version and one scheduler maintain the array.
+A process outside the UI, usually a host cron job or manual run, holds the lock. Wait for it, then move cron jobs to the [scheduler](scheduling.md) so only one SnapRAID version maintains the array.
 
 ### "No check has run for this configuration yet"
 
-The check report reads the log of the last `check`. Run a check first.
+Run a `check` first; the report reads its log.
 
 ### A disk is no longer in snapraid.conf
 
-SnapRAID reports *Disk 'd2' … not present in the configuration file* and every command stops: the `data` line of a disk was deleted by hand, but parity still covers its files. Put the line back on the [configuration page](disks.md) (*Earlier versions* restores the file from before the change). To take the disk out of the array, follow [Removing a data disk](disks.md#removing-a-data-disk) instead.
+*Disk 'd2' … not present in the configuration file* means a `data` line was deleted by hand while parity still covers its files. Put it back on the [configuration page](disks.md) (*Earlier versions* restores the previous file). To really remove the disk, follow [Removing a data disk](disks.md#removing-a-data-disk).
 
-If two disks share a filesystem UUID, such as btrfs subvolumes, SnapRAID before 15.3 ended with an *Internal inconsistency* error instead of this message.
+Before SnapRAID 15.3, disks sharing a filesystem UUID (btrfs subvolumes) show *Internal inconsistency* instead.
 
 ## Safety stops
 
-SnapRAID refuses to run when it looks like data loss. The dashboard explains the reason and offers a confirmed run with the matching switch:
+SnapRAID stops when something looks like data loss. The dashboard explains why and offers a confirmed retry:
 
 | Shown as | Typical cause | What to do |
 |---|---|---|
@@ -99,134 +87,132 @@ SnapRAID refuses to run when it looks like data loss. The dashboard explains the
 > [!WARNING]
 > A forced run skips SnapRAID's safety check. A sync with a missing disk drops that disk's files from parity. If in doubt, open **Changes** first and look at the deleted files.
 
-See [Usage](usage.md) for how commands and the force option work.
+See [Usage](usage.md) for how the force option works.
 
 ## Scheduled jobs were skipped
 
-The schedule list shows the reason of a skipped run, and you can get a notification for it (event *A scheduled job was skipped*, see [Notifications](notifications.md)).
+The schedule list shows why; you can also get a notification (*A scheduled job was skipped*, see [Notifications](notifications.md)). All cases: [Scheduling](scheduling.md#when-a-schedule-is-skipped).
 
-| Reason | Meaning |
+| Reason | What to do |
 |---|---|
-| *Another job was running.* | Another job was still running 6 hours after the schedule was due. Until then a schedule waits for its turn. Spread your schedules apart, or let the long job check less at a time. |
-| *A disk is being replaced, scheduled jobs are paused.* | A [disk replacement](disks.md#replacing-a-failed-disk) of this configuration is in progress. Finish it, or click **Stop replacing** in the wizard. |
-| *N deleted files, more than allowed.* | The [sync guard](scheduling.md#sync-guard) found more deleted files than the limit. Check on **Changes** whether a disk is missing, then start the sync manually. |
-| *Diff before sync failed: …* | The diff that the sync guard runs before the sync failed, often for the same reasons a sync would (missing disk, lock held by another process). |
+| *Another job was running.* | It still ran 6 hours after the schedule was due. Spread schedules apart, or let the long job check less at a time. |
+| *A disk is being replaced, scheduled jobs are paused.* | Finish the [replacement](disks.md#replacing-a-failed-disk), or click **Stop replacing**. |
+| *… missing or empty, probably not mounted. …* | Check the mount before you sync. |
+| *N deleted files, more than allowed.* | [Sync guard](scheduling.md#sync-guard): check on **Changes** whether a disk is missing, then sync manually. |
+| *N changed files, more than allowed.* | If you did not change them, **do not sync**: check a few files first (ransomware?). |
+| *Diff before sync failed: …* | Often a missing disk or a lock held by another process. |
 
 ## SMART and disk power state
 
 ### No SMART data, temperatures or power state
 
-SnapRAID calls `smartctl` on the device behind each mount. The device nodes only exist in the container with **`--privileged`** (`privileged: true` in Compose, `PodmanArgs=--privileged` in the Quadlet unit).
+The container needs **`--privileged`** (`privileged: true` in Compose, `PodmanArgs=--privileged` in the Quadlet unit).
 
-- Rootless Podman cannot read SMART data. Run the container as root if you need it.
-- Without Docker, check that `smartctl` is installed (`smartctl --version`); the installer adds smartmontools when it can.
-- USB enclosures and some RAID/HBA controllers do not pass SMART through. Use a `smartctl` option in your `snapraid.conf` for such disks if your controller supports it (see the SnapRAID manual).
+- Rootless Podman cannot read SMART data; run the container as root.
+- Without Docker, check `smartctl --version`; the installer adds smartmontools when it can.
+- Some USB enclosures and RAID/HBA controllers don't pass SMART through. If your controller supports it, set a `smartctl` option in `snapraid.conf` (see the SnapRAID manual).
 
 ### "Failed to dereference device '0:…'" / "Smart is unsupported in this platform"
 
-SnapRAID looks up the device behind every `data`, `parity` and `extra` path in `snapraid.conf`. If it can't resolve one of them, the whole `smart` run fails, not just that disk. Inside the container this happens when a path is not on a filesystem mounted from the host, e.g. `extra system /`: in the container `/` is the container's own filesystem, which has no device.
+One `data`, `parity` or `extra` path in `snapraid.conf` has no device, which fails the whole `smart` run. In a container this happens with paths not mounted from the host, e.g. `extra system /`.
 
-- Point such a path at a host mount the container sees. If `/mnt` comes from the host's root filesystem, `extra system /mnt` finds the system disk.
-- Or remove the `extra` line.
-
-`grep ' 0:45 ' /proc/self/mountinfo` inside the container (with the number from the message) shows which filesystem SnapRAID can't resolve.
+- Point it at a host mount the container sees (`extra system /mnt` finds the system disk if `/mnt` is on the host's root filesystem), or remove the `extra` line.
+- To find the path, run in the container, with the number from the message: `grep ' 0:45 ' /proc/self/mountinfo`
 
 ### "Probe command is not supported on this platform"
 
-SnapRAID cannot read the power state of the disks. This is common with NVMe drives or certain disk controllers. Everything else keeps working.
+The power state can't be read, common with NVMe drives and some controllers. Everything else works.
 
 ### A disk shows "Standby"
 
-The disk is asleep. SMART data is not read, so it is not woken up. It is read again once the disk is awake. See [SMART monitoring](smart.md).
+It is asleep. SMART data is read once it is awake, so it isn't woken. See [SMART monitoring](smart.md).
 
 ## Recover files
 
 ### Recovered files belong to root
 
-SnapRAID stores no owner or permissions, so a file it recreates belongs to whoever runs it, `root` in the Docker image, with mode `600`. SnapRAID UI gives recovered files, and the folders made for them, the owner and permissions of the folder they are restored into (see [Recover files](usage.md#recover-files)). They can still end up with `root` when:
+SnapRAID stores no owner or permissions, so a recreated file belongs to `root` (in the Docker image) with mode `600`. SnapRAID UI gives recovered files those of the folder they go into (see [Recover files](usage.md#recover-files)). They can still end up as `root` when:
 
-- the folder they are restored into belongs to `root` itself,
-- they were recovered with version 1.2.7 or older, or outside the UI (`snapraid fix` on the command line),
-- the jobs run on a [snapraid-daemon](automation.md) on another machine, where SnapRAID UI can't reach the disks.
+- that folder belongs to `root`,
+- they were recovered with version 1.2.7 or older, or on the command line (`snapraid fix`),
+- the jobs run on a [snapraid-daemon](automation.md) on another machine.
 
-Fix them by hand, e.g. `chown -R tristan:tristan /mnt/disk1/photos` and `chmod 644` for the files. Before replacing a disk, give the new disk's top folder the owner you want.
+Fix by hand, e.g. `chown -R tristan:tristan /mnt/disk1/photos` and `chmod 644` for the files. Before replacing a disk, give the new disk's top folder the owner you want.
 
 ### A recovered file is still listed as changed
 
-SnapRAID sometimes keeps the new modification time of a file it restored in place, to not mix it up with another file. Its content is the one of the last sync; the *Changes* page hides it, and the next sync reads it again.
+Harmless: SnapRAID sometimes keeps the new modification time of a file restored in place. The content is that of the last sync; the *Changes* page hides it, and the next sync reads it again.
 
 ## Config editor and disk wizards
 
 ### Unsaved text was lost
 
-The **Visual Editor** writes every change to the file immediately, while the **Text Editor** only writes on **Save Changes**. Switching from text to visual mode, leaving the *Configuration* page or closing the tab discards unsaved text; the page asks before it does.
+The **Visual Editor** saves every change at once; the **Text Editor** only on **Save Changes**. It asks before discarding unsaved text.
 
 ### "Failed to load disk configuration"
 
-The visual editor could not read or parse the file. Open it in the **Text Editor** to check it, or check the file's permissions in the data folder.
+Open the file in the **Text Editor** to check it, or check its permissions in the data folder.
 
 ### Adding disks, content files or excludes
 
 | Message | Fix |
 |---|---|
-| *Disk name '…' already exists* | Every data disk needs a unique name in the config. |
-| *Parity file path must end with .parity* | Use a file name like `snapraid.parity`. |
-| *SnapRAID supports at most 6 parity levels* | You already have six levels. |
-| *Only the highest parity level (…) can be removed* | Parity levels must stay without gaps. Remove the highest level first. |
-| *Content file '…' already exists* / *Pattern '…' already exists* | The line is already in the config. |
-| *Value must be a positive whole number* | `autosave` and `blocksize` take whole numbers above 0; leave the field empty to remove the option. |
+| *Disk name '…' already exists* | Use a unique name. |
+| *Parity file path must end with .parity* | Use a name like `snapraid.parity`. |
+| *SnapRAID supports at most 6 parity levels* | You already have six. |
+| *Only the highest parity level (…) can be removed* | Remove the highest level first. |
+| *Content file '…' already exists* / *Pattern '…' already exists* | The line is already there. |
+| *Value must be a positive whole number* | `autosave` and `blocksize` need whole numbers above 0; empty removes the option. |
 
 ### `.snapraid.content` shows up in every diff
 
-Up to version 1.2.6, a data disk added in the visual editor with a slash at the end of the mount path got a content line with a double slash, e.g. `content /mnt/disk1//.snapraid.content`. SnapRAID only recognizes its content files by the path exactly as written, so it treats this one as a normal file: every sync stores it again and every diff lists it as changed. No data is at risk, the extra content file still works.
+Up to version 1.2.6, adding a disk with a trailing slash wrote `content /mnt/disk1//.snapraid.content`. SnapRAID treats that file as a normal file, so every diff lists it. No data is at risk.
 
-Open the config in the **Text Editor**, replace `//.snapraid.content` with `/.snapraid.content` and save, then run a sync. Newer versions write the path with a single slash.
+In the **Text Editor**, replace `//.snapraid.content` with `/.snapraid.content`, save and run a sync.
 
 ### Replacing a disk
 
 | Message | Fix |
 |---|---|
-| *… does not exist or is not a directory* | Mount the new disk first. For a parity disk the directory that will hold the parity file must exist. |
-| *Split parity can only be replaced in place, edit the config to move it* | Keep the path, or move the split parity files in the text editor. |
-| *Disk '…' is still being replaced* | Only one replacement per configuration at a time. Finish or stop the other one first. |
-| *Run fix first* | The check and the sync only run after `fix`. |
-| The fix step fails | Check the log, e.g. whether the new path is mounted and writable, then click **Run again**. |
+| *… does not exist or is not a directory* | Mount the new disk first. For parity, the directory for the file must exist. |
+| *Split parity can only be replaced in place, edit the config to move it* | Keep the path, or move the files in the text editor. |
+| *Disk '…' is still being replaced* | Finish or stop that replacement first. |
+| *Run fix first* | Check and sync only run after `fix`. |
+| The fix step fails | Check the log (is the new path mounted and writable?), then **Run again**. |
 
 ### Removing a data disk
 
 | Message | Fix |
 |---|---|
-| *The last data disk cannot be removed* | A configuration needs at least one data disk. Remove the whole configuration instead. |
-| *SnapRAID needs at least N content files on other disks, only M would remain* | Content files on the removed disk are dropped. Add content files on other disks first (one more than parity levels). |
-| *… is not empty* | The `.snapraid-removal` directory on the disk contains files. Empty or delete it. |
+| *The last data disk cannot be removed* | Remove the whole configuration instead. |
+| *SnapRAID needs at least N content files on other disks, only M would remain* | Add content files on other disks first (parity levels + 1). |
+| *… is not empty* | Empty or delete the disk's `.snapraid-removal` directory. |
 | Disk stays at *Removal pending* | The `sync -E` failed or was aborted. Fix the cause shown in the log, then **Continue removal**. |
 
 ### "This is not a SnapRAID UI backup"
 
-Only files created with **Download backup** can be restored. If the message after a restore lists files under *Not restored*, see [Backup and restore](disks.md#backup-and-restore).
+Only files from **Download backup** can be restored. For *Not restored* files, see [Backup and restore](disks.md#backup-and-restore).
 
 ## Login
 
 | Problem | Fix |
 |---|---|
-| *Too many failed attempts. Try again in …* | After 5 failed attempts within 15 minutes, logins from that client are blocked until the 15 minutes are over. The counter lives in memory, so restarting the container also resets it. |
-| No login screen at all | Login is only active when both `SNAPRAID_UI_USERNAME` and `SNAPRAID_UI_PASSWORD` are set. The backend logs a warning when it is disabled. |
-| Everyone should be logged out | Change the password (in *Sign-in*, the key button at the bottom of the sidebar), or delete `.session-secret` in the data folder and restart. |
-| Forgot the password changed in the UI | Set a new `SNAPRAID_UI_PASSWORD` and restart. The password from the environment applies again; the passkeys are removed. |
-| *Sign in with a passkey* is missing, or *Add passkey* is greyed out | Passkeys need HTTPS with a host name, or `http://localhost`, not `http://` with an IP address. The login page only offers them once one is set up. |
-| *The server cannot be reached* | The backend is not running or not reachable. Check `docker logs snapraid-ui`, or `journalctl -u snapraid-ui` without Docker. |
-
-The lockout is counted per client address. Behind your own reverse proxy, all visitors may arrive with the proxy's address and then share one counter. See [Security](security.md).
+| *Too many failed attempts. Try again in …* | 5 failures within 15 minutes block that client until the 15 minutes are over. Restarting the container resets it. Behind a reverse proxy all users may share one counter, see [Security](security.md). |
+| No login screen at all | Set both `SNAPRAID_UI_USERNAME` and `SNAPRAID_UI_PASSWORD`. The log warns while login is disabled. |
+| Everyone should be logged out | Change the password (*Password & passkeys*, the key button at the bottom of the sidebar), or delete `.session-secret` in the data folder and restart. |
+| Forgot the password changed in the UI | Set a new `SNAPRAID_UI_PASSWORD` and restart. It applies again; the passkeys are removed. |
+| *Sign in with a passkey* is missing, or *Add passkey* is greyed out | Passkeys need HTTPS with a host name, or `http://localhost`, not an IP address over `http://`. The login page offers them once one is set up. |
+| *The server cannot be reached* | Check that the backend runs: `docker logs snapraid-ui`, or `journalctl -u snapraid-ui` without Docker. |
 
 ## Other
 
 ### Live output does not update behind a reverse proxy
 
-Live output uses a WebSocket on `/ws`. Your reverse proxy must forward WebSocket upgrades to the container. See [Installation](installation.md).
+The proxy must forward WebSocket upgrades on `/ws`. See [Installation](installation.md).
 
 ### "Copying failed, the browser only allows it over HTTPS"
 
-Browsers only allow clipboard access on secure pages. Use the download button in the log view, or serve the UI over HTTPS.
+Use the download button in the log view, or serve the UI over HTTPS.
 
 ### A block size change needs a new sync
 
@@ -234,23 +220,26 @@ Changing `blocksize` on an existing array requires a completely new sync. Only c
 
 ### Where are the logs?
 
-SnapRAID UI is one process that logs to the container's output, or to the journal without Docker:
-
 ```bash
 docker logs -f snapraid-ui
-# Podman Quadlet
-journalctl --user -u snapraid-app
+# Podman Quadlet (add --user if rootless)
+journalctl -u snapraid-app
 # Without Docker (installer)
 journalctl -u snapraid-ui -f
 ```
 
 ### The service does not start (without Docker)
 
-`journalctl -u snapraid-ui -n 50` shows why. Common causes: the port in `/etc/snapraid-ui/snapraid-ui.env` is taken by another program (change `PORT`, then `systemctl restart snapraid-ui`), or `SNAPRAID_BIN` points to a SnapRAID that was removed (run the installer again, it finds or builds one). `snapraid-ui --version` shows the installed version.
+`journalctl -u snapraid-ui -n 50` shows why. Common causes:
+
+- The port is taken: change `PORT` in `/etc/snapraid-ui/snapraid-ui.env`, then `systemctl restart snapraid-ui`.
+- `SNAPRAID_BIN` points to a removed SnapRAID: run the installer again.
+
+`snapraid-ui --version` shows the installed version.
 
 ## Getting help
 
-If you think you found a bug, open an issue on [GitHub](https://github.com/firsttris/snapraid-ui/issues) with:
+Found a bug? Open an issue on [GitHub](https://github.com/firsttris/snapraid-ui/issues) with:
 
 - the image tag or version and how you run it (Docker, Compose, Podman, installer),
 - the relevant part of the container or service log and of the SnapRAID log (remove private paths if needed),
