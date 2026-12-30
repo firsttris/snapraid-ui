@@ -267,7 +267,7 @@ docker compose up -d
 
 **Docker run:** `docker pull tristanteu/snapraid-ui:latest`, remove the container and run the same `docker run` command again.
 
-**Podman Quadlet:** run `podman auto-update`, or enable `podman-auto-update.timer` to update automatically.
+**Podman Quadlet:** the unit sets `AutoUpdate=registry`; run `podman auto-update`, or enable `podman-auto-update.timer` to update automatically.
 
 **Without Docker:** run the [installer](#without-docker) again; it keeps your settings and data. Add `SNAPRAID_UI_VERSION=x.y.z` for a specific release.
 
