@@ -15,7 +15,7 @@ any browser. One Docker image with SnapRAID 15 included, or one installer, witho
 [![CI](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/firsttris/snapraid-ui/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/firsttris/snapraid-ui?logo=github&label=release)](https://github.com/firsttris/snapraid-ui/releases/latest)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-firsttris.github.io%2Fsnapraid--ui-4f46e5?logo=zensical&logoColor=white)](https://firsttris.github.io/snapraid-ui/)
+[![Docs](https://img.shields.io/badge/docs-firsttris.github.io%2Fsnapraid--ui-4f46e5?logo=astro&logoColor=white)](https://firsttris.github.io/snapraid-ui/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/snapraid-ui?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/snapraid-ui)
 
 [Why?](#why-snapraid-ui) •
@@ -233,7 +233,7 @@ Everything in detail, with search: **https://firsttris.github.io/snapraid-ui/**.
 [Notifications](https://firsttris.github.io/snapraid-ui/notifications.html) and
 [Managing disks](https://firsttris.github.io/snapraid-ui/disks.html), when something goes wrong
 [Troubleshooting](https://firsttris.github.io/snapraid-ui/troubleshooting.html). Its source lives in [docs/](docs/), built with
-Zensical.
+Astro Starlight ([website/](website/)).
 
 ## Development
 

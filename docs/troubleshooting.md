@@ -1,3 +1,7 @@
+---
+description: "Fix common problems with SnapRAID UI: paths, missing status, locked jobs, safety stops and SMART access."
+---
+
 # Troubleshooting
 
 Common problems and how to fix them. If your problem is not listed, check the container log (`docker logs snapraid-ui`, or `journalctl -u snapraid-ui` [without Docker](installation.md#without-docker)) and the [log history](logs.md) of the failed run first; SnapRAID's own messages usually name the cause.

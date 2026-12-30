@@ -1,3 +1,7 @@
+---
+description: Get notified by ntfy, e-mail or webhook when a SnapRAID job fails, data errors turn up or a disk shows SMART warnings.
+---
+
 # Notifications
 
 SnapRAID UI can tell you when a scheduled job fails, a scrub finds damaged data, a scheduled sync is skipped or a disk shows SMART problems, instead of you finding out the next time you open the UI. Messages go out via ntfy push, e-mail or a webhook. Configure them under **Notifications** in the sidebar.

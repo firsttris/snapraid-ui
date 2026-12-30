@@ -1,3 +1,7 @@
+---
+description: "Manage SnapRAID arrays and disks in SnapRAID UI: add, replace and remove disks, back up and restore your settings."
+---
+
 # Configurations and disks
 
 SnapRAID UI works with your existing `snapraid.conf` files. This page explains how to manage your arrays, edit disks and settings on the configuration page, replace a failed disk, remove a data disk and back up your settings.

@@ -1,3 +1,7 @@
+---
+description: Install SnapRAID UI with Docker, Docker Compose, Podman or the installer, give it your disks and put it behind HTTPS.
+---
+
 # Installation
 
 SnapRAID UI runs as a single container that bundles SnapRAID, the web interface and its backend, or without Docker as one binary with a systemd service. This page shows how to run it with Docker, Docker Compose, Podman or the installer, how to give it access to your disks, and how to put it behind a reverse proxy.

@@ -1,3 +1,7 @@
+---
+description: Run SnapRAID sync and scrub on a schedule in SnapRAID UI, with a sync guard against mass deletions.
+---
+
 # Scheduling
 
 The built-in scheduler runs SnapRAID commands on a cron schedule, so you don't need a crontab on the host. Open **Schedules** in the sidebar to create and manage them.

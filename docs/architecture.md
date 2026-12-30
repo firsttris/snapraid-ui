@@ -1,3 +1,7 @@
+---
+description: "How SnapRAID UI is built: processes, backend modules, job handling, storage, and the REST and WebSocket API."
+---
+
 # Architecture
 
 This page explains how SnapRAID UI is put together: the processes in the container, the backend modules, how SnapRAID is run and its output parsed, where state is stored, and how translations flow. It ends with a reference of the REST API and the WebSocket messages.

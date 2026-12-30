@@ -1,3 +1,7 @@
+---
+description: "Set up SnapRAID UI for development: demo sandbox, project layout, tests, translations, image and releases."
+---
+
 # Development
 
 This page gets you from a fresh clone to a running development setup, and covers the project layout, tests, linting, translations, UI components, building the image and the release process. For how the pieces fit together, see [Architecture](architecture.md).
@@ -330,7 +334,7 @@ GitHub Actions workflows in `.github/workflows/`:
 | `release.yml` | Push of a `v*` tag; manual run | Runs CI unless `master`'s CI already passed for the same code (a *Bump version* commit only changes the version), then the shared Docker release workflow from `firsttris/workflows`. A tag `vX.Y.Z` publishes `tristanteu/snapraid-ui:X.Y.Z`, `:X.Y` and `:latest`, updates the Docker Hub description and creates the GitHub release, then the standalone binaries for x86_64 and arm64 are built and attached to it with their `SHA256SUMS` and `scripts/install.sh` as `install.sh`. A manual run on `master` runs the same checks and pushes `:edge`, without a release |
 | `bump.yml` | Manual run | Raises the version in `apps/web/package.json` (patch, minor or major), commits it, tags the commit `vX.Y.Z` and starts `release.yml` on it (shared [`bump-version`](https://github.com/firsttris/workflows#bump-version)) |
 | `upstream-release.yml` | Mondays 06:00 UTC; manual run | Opens an issue with a checklist when snapraid-daemon has a tag newer than `apps/server/src/engine/REVIEWED_DAEMON_VERSION`, release candidates included |
-| `docs.yml` | Pull request or push to `master` that changes `docs/`, `overrides/`, `mkdocs.yml` or `requirements-docs.txt`; manual run | Builds `docs/` with [Zensical](https://zensical.org/), the successor of MkDocs Material, which reads `mkdocs.yml` as it is (`zensical build --strict`, broken links fail the build), and checks the home page (`index.md`, the product page; the former start page is `overview.md`), the preview for shared links on every page and the structured data on the home page (`overrides/main.html`). On `master` it publishes the site to GitHub Pages at https://firsttris.github.io/snapraid-ui/. Locally: `pip install -r requirements-docs.txt && zensical serve` |
+| `docs.yml` | Pull request or push to `master` that changes `docs/` or `website/`; manual run | Builds `docs/` with [Astro Starlight](https://starlight.astro.build/) and [@speicherstadt/docs](https://github.com/Speicherstadt/bausteine) and checks links, anchors and search engine data (`website/scripts/check-dist.ts`). Publishes https://firsttris.github.io/snapraid-ui/ from `master` only. Locally, in `website/`: `bun install`, then `bun run dev` |
 
 The version lives in `apps/web/package.json`, the tag is `v` + that version (the release checks
 that they match), and the sidebar shows it bottom left. To release, run *Bump version* in the

@@ -1,3 +1,7 @@
+---
+description: "Watch SMART health in SnapRAID UI: temperature, failure probability, self-tests, what to do on warnings and fill-up forecast."
+---
+
 # SMART and disk health
 
 The **SMART** page (*Health → SMART* in the sidebar) shows the health of every disk in your array: temperature, failure probability, error counters and SSD wear, with a plain-language verdict and advice on what to do. It explains the SMART attributes and runs the disks' own self-tests. This page also covers the usage history and the fill-up forecast on the dashboard.

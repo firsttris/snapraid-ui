@@ -1,3 +1,7 @@
+---
+description: "Protect SnapRAID UI: login and passkeys, authentication proxies and what you should never expose to the internet."
+---
+
 # Security
 
 SnapRAID UI controls your array and runs with wide access to the host, so anyone who can use it can do a lot of damage. This page explains the built-in login, how to run behind a reverse or authentication proxy, and what you should and shouldn't expose.

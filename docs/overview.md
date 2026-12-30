@@ -1,3 +1,7 @@
+---
+description: "All pages of the SnapRAID UI documentation at a glance: install, use and understand the web interface for SnapRAID."
+---
+
 # Documentation
 
 Everything about SnapRAID UI in detail: how to install and configure it, what each page does, how to keep

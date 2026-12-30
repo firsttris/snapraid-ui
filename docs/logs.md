@@ -1,3 +1,7 @@
+---
+description: "Every SnapRAID run with its result, figures and raw output in SnapRAID UI: filters, run overview and retention."
+---
+
 # Logs
 
 Every SnapRAID job, whether you started it on the dashboard or a schedule did, writes a log. The *Logs* page lists them, sums up each run and shows the full output.

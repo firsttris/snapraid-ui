@@ -1,3 +1,7 @@
+---
+description: "Find your way around SnapRAID UI: dashboard, running commands, restoring files, reports, safety stops and settings."
+---
+
 # Using the interface
 
 This page walks you through the SnapRAID UI: finding your way around, reading the dashboard, running SnapRAID commands and following their output.

@@ -1,3 +1,7 @@
+---
+description: "The settings of SnapRAID UI made outside the interface: environment variables, the data directory and log retention."
+---
+
 # Configuration
 
 Almost everything in SnapRAID UI is set up in the interface. This page covers the few settings made outside it: environment variables, the data directory and its files, log retention, and how SnapRAID config files are managed.
