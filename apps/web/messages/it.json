@@ -791,6 +791,7 @@
   "server_error_passkey_invalid": "La risposta del browser per la passkey non è valida: {reason}",
   "server_error_passkey_unknown": "Questa passkey non è configurata qui",
   "server_error_replacement_running": "Il disco '{disk}' è ancora in sostituzione",
+  "server_error_sync_during_replacement": "Il disco '{disk}' è in sostituzione: con un sync ora andrebbero persi i file non ancora ripristinati. Completa con «Continua la sostituzione» nella pagina di configurazione oppure interrompila lì.",
   "server_error_not_a_directory": "{path} non esiste o non è una directory",
   "server_error_no_replacement": "Nessuna sostituzione di disco in corso",
   "server_error_run_fix_first": "Esegui prima fix",

@@ -805,6 +805,7 @@
   "server_error_passkey_invalid": "Die Antwort des Browsers für den Passkey ist ungültig: {reason}",
   "server_error_passkey_unknown": "Dieser Passkey ist hier nicht eingerichtet",
   "server_error_replacement_running": "Platte '{disk}' wird noch ersetzt",
+  "server_error_sync_during_replacement": "Platte '{disk}' wird gerade ersetzt, bei einem Sync gingen die noch nicht wiederhergestellten Dateien verloren. Schließe den Austausch auf der Konfigurationsseite mit „Austausch fortsetzen“ ab oder beende ihn dort.",
   "server_error_not_a_directory": "{path} gibt es nicht oder ist kein Verzeichnis",
   "server_error_no_replacement": "Es wird gerade keine Platte ersetzt",
   "server_error_run_fix_first": "Zuerst fix ausführen",
