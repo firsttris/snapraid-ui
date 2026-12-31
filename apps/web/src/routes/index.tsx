@@ -327,18 +327,14 @@ function Dashboard() {
 
   const closeReport = () => setReport(null)
 
-  // A safety stop of the job just run, or of the last sync or scrub in the logs (scheduled, before a reload)
+  // A safety stop of this array's last sync or scrub. The retry forces the array shown, so it comes
+  // from its history only, never from the job this tab saw last, which may be another array's
   const forceStop: { command: SnapRaidCommand; option: ForceOption } | null =
-    job.lastResult?.forceOption
-      ? {
-          command: job.lastResult.command as SnapRaidCommand,
-          option: job.lastResult.forceOption,
-        }
-      : lastRuns?.sync?.forceOption
-        ? { command: 'sync', option: lastRuns.sync.forceOption }
-        : lastRuns?.scrub?.forceOption
-          ? { command: 'scrub', option: lastRuns.scrub.forceOption }
-          : null
+    lastRuns?.sync?.forceOption
+      ? { command: 'sync', option: lastRuns.sync.forceOption }
+      : lastRuns?.scrub?.forceOption
+        ? { command: 'scrub', option: lastRuns.scrub.forceOption }
+        : null
 
   const actionsDisabled = !selectedConfig || job.isRunning
   const { syncDue } = getArrayHealth({
