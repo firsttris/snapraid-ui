@@ -310,7 +310,7 @@
   "sync_preview_intro": "These changes will be written to parity:",
   "sync_preview_no_changes": "No changes since the last sync. A sync is not needed.",
   "sync_preview_deleted_warning": "Deleted files: {count}. After the sync they can no longer be restored from parity.",
-  "sync_preview_deleted_hint": "If that was unintended (e.g. a disk is not mounted), cancel now and bring them back under “Recover files”.",
+  "sync_preview_deleted_hint": "If that was unintended (e.g. a disk is not mounted), cancel now and bring them back under “Changes”.",
   "sync_preview_more": "… and {count} more",
   "sync_preview_error": "Could not determine changes: {error}",
   "sync_preview_cancel": "Cancel",
@@ -1586,5 +1586,7 @@
   "schedules_guard_max_updated": "Max. changed files",
   "schedules_guard_no_limit": "No limit",
   "schedules_name_optional": "Name (optional)",
-  "schedules_name_hint": "Left empty, it is named after the task and its time."
+  "schedules_name_hint": "Left empty, it is named after the task and its time.",
+  "replace_disk_sync_confirm_failed": "The fix did not finish successfully, so not all files are restored. A sync now drops the missing ones from parity and they can't be restored anymore. Better cancel and run the fix again. Sync anyway?",
+  "server_error_confirm_sync": "The fix did not restore everything, the sync needs a confirmation"
 }

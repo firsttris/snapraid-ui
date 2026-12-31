@@ -1,3 +1,4 @@
+import { replacementSyncRisk } from '@shared/run-result'
 import type {
   DiskReplacement,
   ReplacementStep,
@@ -185,16 +186,21 @@ export const ReplaceDiskWizard = ({
 
   const handleStep = async (step: ReplacementStep) => {
     setError('')
-    if (step === 'sync' && (own?.steps.fix?.unrecoverable ?? 0) > 0) {
+    const fix = own?.steps.fix
+    const risk = step === 'sync' && fix ? replacementSyncRisk(fix) : null
+    if (risk) {
       const confirmed = await confirm({
-        message: m.replace_disk_sync_confirm_unrecoverable(),
+        message:
+          risk === 'unrecoverable'
+            ? m.replace_disk_sync_confirm_unrecoverable()
+            : m.replace_disk_sync_confirm_failed(),
         confirmLabel: m.replace_disk_sync(),
         danger: true,
       })
       if (!confirmed) return
     }
     runStep.mutate(
-      { configPath, step },
+      { configPath, step, confirmed: !!risk },
       { onError: (err) => setError(errorMessage(err)) },
     )
   }

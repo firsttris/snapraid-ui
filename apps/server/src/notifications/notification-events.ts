@@ -366,8 +366,20 @@ export const diffSmartProblems = (
   const ownKeys = (key: string) => key.startsWith(`${configPath}|`);
   const state = Object.fromEntries(Object.entries(previous).filter(([key]) => !ownKeys(key)));
   const report: Array<{ disk: SmartDiskInfo; assessment: SmartAssessment }> = [];
+  const awake = new Set(disks.filter((disk) => !disk.standby).map((disk) => smartKey(configPath, disk)));
 
   disks.forEach((disk) => {
+    // A sleeping disk shows nothing new, what is known about it stays. Matched by name, its serial may be
+    // missing; `awake` spares the other devices of a split parity
+    if (disk.standby) {
+      const known = Object.entries(previous).filter(([key]) =>
+        key.startsWith(`${configPath}|${disk.name}|`) && !awake.has(key)
+      );
+      if (known.length > 0) {
+        Object.assign(state, Object.fromEntries(known));
+        return;
+      }
+    }
     const assessment = assessSmart(disk, threshold);
     const problem = smartSignature(assessment);
     if (!problem) return;

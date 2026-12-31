@@ -182,6 +182,30 @@ test("diffSmartProblems - a growing sector count is reported again, a drifting t
   expect(diffSmartProblems(cfg, [disk({ temperature: 54 })], 25, hot.state).report).toEqual([]);
 });
 
+test("diffSmartProblems - a disk in standby keeps its known problem, waking up is no news", () => {
+  const cfg = "/cfg/a.conf";
+  const failing = disk({ status: "PREFAIL" });
+  const first = diffSmartProblems(cfg, [failing], 25, {});
+
+  // `snapraid smart` leaves a sleeping disk alone; the serial it takes from the system may be missing
+  const asleep = disk({ status: "UNKNOWN", standby: true, serial: undefined });
+  const sleeping = diffSmartProblems(cfg, [asleep], 25, first.state);
+  expect(sleeping.report).toEqual([]);
+
+  expect(diffSmartProblems(cfg, [failing], 25, sleeping.state).report).toEqual([]);
+});
+
+test("diffSmartProblems - a sleeping disk with the daemon's cached values is no news either", () => {
+  const cfg = "/cfg/a.conf";
+  const attributes = [{ id: 5, name: "Reallocated_Sector_Ct", value: 98, worst: 98, threshold: 10, raw: "8", flag: "" }];
+  const failing = disk({ status: "PREFAIL", attributes });
+  const first = diffSmartProblems(cfg, [failing], 25, {});
+
+  const sleeping = diffSmartProblems(cfg, [{ ...failing, status: "UNKNOWN", standby: true }], 25, first.state);
+  expect(sleeping.report).toEqual([]);
+  expect(diffSmartProblems(cfg, [failing], 25, sleeping.state).report).toEqual([]);
+});
+
 test("diffSmartProblems - keeps the state of other configs", () => {
   const other = { "/cfg/b.conf|d1|S1": "FAIL|true" };
   const { state } = diffSmartProblems("/cfg/a.conf", [], 25, other);

@@ -296,7 +296,7 @@
   "sync_preview_intro": "Diese Änderungen werden in die Parität übernommen:",
   "sync_preview_no_changes": "Keine Änderungen seit dem letzten Sync. Ein Sync ist nicht nötig.",
   "sync_preview_deleted_warning": "Gelöschte Dateien: {count}. Nach dem Sync lassen sie sich nicht mehr aus der Parität wiederherstellen.",
-  "sync_preview_deleted_hint": "Falls das unbeabsichtigt war (z. B. eine Platte ist nicht eingehängt), jetzt abbrechen und unter „Wiederherstellen“ zurückholen.",
+  "sync_preview_deleted_hint": "Falls das unbeabsichtigt war (z. B. eine Platte ist nicht eingehängt), jetzt abbrechen und unter „Änderungen“ zurückholen.",
   "sync_preview_more": "… und {count} weitere",
   "sync_preview_error": "Änderungen konnten nicht ermittelt werden: {error}",
   "sync_preview_cancel": "Abbrechen",
@@ -1572,5 +1572,7 @@
   "schedules_guard_max_updated": "Max. geänderte Dateien",
   "schedules_guard_no_limit": "Keine Grenze",
   "schedules_name_optional": "Name (optional)",
-  "schedules_name_hint": "Leer gelassen, wird er nach Aufgabe und Zeit benannt."
+  "schedules_name_hint": "Leer gelassen, wird er nach Aufgabe und Zeit benannt.",
+  "replace_disk_sync_confirm_failed": "Der Fix ist nicht erfolgreich durchgelaufen, es sind also nicht alle Dateien wiederhergestellt. Ein Sync entfernt die fehlenden jetzt aus der Parität, danach lassen sie sich nicht mehr wiederherstellen. Brich besser ab und führe den Fix erneut aus. Trotzdem synchronisieren?",
+  "server_error_confirm_sync": "Der Fix hat nicht alles wiederhergestellt, der Sync muss bestätigt werden"
 }

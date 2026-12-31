@@ -106,3 +106,20 @@ test("startExternalJob - Home Assistant and AI agents can't sync while a disk is
   await startExternalJob(configPath, "scrub", "Home Assistant scrub");
   expect(engine.jobs).toEqual(["scrub"]);
 });
+
+for (const fix of [
+  { result: "error" as const },
+  { result: "incomplete" as const },
+  { result: "aborted" as const },
+  { result: "error" as const, unrecoverable: 3 },
+]) {
+  test(`replace-disk/step - after a fix with ${JSON.stringify(fix)} the sync needs a confirmation`, async () => {
+    await saveReplacement(replacement({ steps: { fix: { ...fix, finishedAt: "2026-01-01T01:00:00.000Z" } } }));
+
+    expect((await post("/replace-disk/step", { configPath, step: "sync" })).status).toEqual(409);
+    expect(engine.jobs).toEqual([]);
+
+    expect((await post("/replace-disk/step", { configPath, step: "sync", confirmed: true })).status).toEqual(200);
+    expect(engine.jobs).toEqual(["sync"]);
+  });
+}

@@ -26,3 +26,14 @@ export const parseRunResult = (log: string): RunResult => {
   if (exit === "recoverable") return "warning";
   return "error";
 };
+
+/**
+ * Why the sync that completes a disk replacement would lose files, null when fix restored everything.
+ * It drops what is not restored from parity, so it then needs a confirmation.
+ */
+export const replacementSyncRisk = (
+  fix: { result: RunResult; unrecoverable?: number },
+): "unrecoverable" | "fix_failed" | null => {
+  if ((fix.unrecoverable ?? 0) > 0) return "unrecoverable";
+  return fix.result === "ok" || fix.result === "warning" ? null : "fix_failed";
+};

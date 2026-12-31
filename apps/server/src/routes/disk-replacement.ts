@@ -12,6 +12,7 @@ import {
 } from "../disks/disk-replacement.ts";
 import type { JobOutcome } from "../engine/engine.ts";
 import { msg } from "@shared/i18n.ts";
+import { replacementSyncRisk } from "@shared/run-result.ts";
 import { readFile, stat } from "node:fs/promises";
 import { writeConfigFile } from "../config/config-file.ts";
 
@@ -113,7 +114,7 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
 
   // POST /api/snapraid/replace-disk/step - Run fix again, the check or the final sync
   routes.post("/replace-disk/step", async (c) => {
-    const { configPath, step } = await c.req.json<{ configPath: string; step: ReplacementStep }>();
+    const { configPath, step, confirmed } = await c.req.json<{ configPath: string; step: ReplacementStep; confirmed?: boolean }>();
     if (!configPath || !(step in STEP_ARGS)) return c.json({ error: "Missing configPath or step" }, 400);
     if (isBusy()) return c.json({ error: msg("server_error_job_running") }, 409);
 
@@ -124,6 +125,9 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
     }
     if (step === "check" && replacement.diskType === "parity") {
       return c.json({ error: msg("server_error_check_data_disks_only") }, 400);
+    }
+    if (step === "sync" && !confirmed && replacementSyncRisk(replacement.steps.fix!)) {
+      return c.json({ error: msg("server_error_confirm_sync") }, 409);
     }
 
     runStep(configPath, replacement.diskName, step);

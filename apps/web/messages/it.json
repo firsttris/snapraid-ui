@@ -296,7 +296,7 @@
   "sync_preview_intro": "Queste modifiche verranno scritte nella parità:",
   "sync_preview_no_changes": "Nessuna modifica dall'ultimo sync. Il sync non è necessario.",
   "sync_preview_deleted_warning": "File eliminati: {count}. Dopo il sync non potranno più essere ripristinati dalla parità.",
-  "sync_preview_deleted_hint": "Se non era voluto (es. un disco non è montato), annulla ora e recuperali in «Recupera file».",
+  "sync_preview_deleted_hint": "Se non era voluto (es. un disco non è montato), annulla ora e recuperali in «Modifiche».",
   "sync_preview_more": "… e altri {count}",
   "sync_preview_error": "Impossibile determinare le modifiche: {error}",
   "sync_preview_cancel": "Annulla",
@@ -1487,5 +1487,7 @@
   "schedules_guard_max_updated": "Max file modificati",
   "schedules_guard_no_limit": "Nessun limite",
   "schedules_name_optional": "Nome (facoltativo)",
-  "schedules_name_hint": "Se vuoto, prende il nome dall'attività e dall'orario."
+  "schedules_name_hint": "Se vuoto, prende il nome dall'attività e dall'orario.",
+  "replace_disk_sync_confirm_failed": "Il fix non è terminato correttamente, quindi non tutti i file sono stati ripristinati. Un sync ora rimuove quelli mancanti dalla parità e non si potranno più recuperare. Meglio annullare ed eseguire di nuovo il fix. Sincronizzare comunque?",
+  "server_error_confirm_sync": "Il fix non ha ripristinato tutto, il sync richiede una conferma"
 }
