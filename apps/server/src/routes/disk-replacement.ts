@@ -48,7 +48,7 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
 
   const runStep = (configPath: string, diskName: string, step: ReplacementStep) => {
     const { command, args } = STEP_ARGS[step](diskName);
-    startJob(command, resolveFromBase(configPath), args, async ({ report }) => {
+    startJob(command, resolveFromBase(configPath), args, async ({ report, output }) => {
       await recordReplacementStep(configPath, step, {
         result: report.result,
         finishedAt: new Date().toISOString(),
@@ -57,7 +57,9 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
         errors: report.ioErrors + report.dataErrors,
         logFile: report.logFile,
         // SnapRAID refused to run for safety, the wizard says why
-        forceOption: step === "sync" && report.result === "error" ? detectForceOption(report.log) : undefined,
+        forceOption: step === "sync" && report.result === "error"
+          ? detectForceOption(report.log) ?? detectForceOption(output.output)
+          : undefined,
       });
     });
   };

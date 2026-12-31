@@ -99,14 +99,16 @@ interface Task {
   log_file?: string;
   error_io?: number;
   error_data?: number;
+  finished_at?: string;
   messages: Array<{ level: string; text: string }>;
 }
 
 /**
  * A daemon stand-in: scheduled tasks go queued -> processing (50 %) -> terminated, one step per /v1/tasks poll
  */
-const fakeDaemon = (options: { exitCode?: Record<string, number>; auth?: string } = {}) => {
+const fakeDaemon = (options: { exitCode?: Record<string, number>; auth?: string; lastMessage?: string } = {}) => {
   const requests: string[] = [];
+  const bodies: string[] = [];
   const history: Task[] = [{ number: 4, command: "read", status: "terminated", exit_code: 0, messages: [] }];
   let active: Task | null = null;
   let stopped = false;
@@ -121,8 +123,9 @@ const fakeDaemon = (options: { exitCode?: Record<string, number>; auth?: string 
       active.messages.push({ level: "info", text: "Self-test..." }, { level: "info", text: "Loading state..." });
     } else {
       active.status = "terminated";
+      active.finished_at = "2026-01-01T03:00:00";
       active.exit_code = stopped ? 1 : options.exitCode?.[active.command] ?? 0;
-      active.messages.push({ level: "info", text: stopped ? "Stopped" : "Everything OK" });
+      active.messages.push({ level: "info", text: stopped ? "Stopped" : options.lastMessage ?? "Everything OK" });
       history.unshift(active);
       active = null;
     }
@@ -139,6 +142,7 @@ const fakeDaemon = (options: { exitCode?: Record<string, number>; auth?: string 
     if (options.auth && auth !== options.auth) return Promise.resolve(new Response("", { status: 401 }));
 
     if (path === "/v1/schedule") {
+      bodies.push(String(init?.body));
       const { tasks } = JSON.parse(String(init?.body));
       const command = tasks[0].command;
       if (!["sync", "scrub", "check", "fix", "diff", "smart", "probe"].includes(command)) {
@@ -163,7 +167,7 @@ const fakeDaemon = (options: { exitCode?: Record<string, number>; auth?: string 
     return json({ message: "Not found" }, 404);
   }) as typeof fetch;
 
-  return { fetchFn, requests };
+  return { fetchFn, requests, bodies };
 };
 
 const engineFor = (daemon = fakeDaemon(), extra: Partial<Parameters<typeof createDaemonEngine>[0]> = {}) =>
@@ -226,6 +230,27 @@ test("daemon engine - a failed sync is an error, its log is used when readable",
   expect(withLog.report.result).toEqual("warning");
   expect([withLog.report.ioErrors, withLog.report.dataErrors]).toEqual([2, 1]);
   expect(withLog.output.logPath).toEqual("/var/log/snapraid/5-sync.log");
+});
+
+// As snapraid-daemon 2.3 passes it on from a sync it ran on a disk without files
+const REFUSED = "If you want to 'sync' anyway, use 'snapraid --force-empty sync'.";
+
+test("daemon engine - a sync SnapRAID refused names the switch that runs it anyway, never sends it", async () => {
+  const daemon = fakeDaemon({ exitCode: { sync: 1 }, lastMessage: REFUSED });
+  const engine = engineFor(daemon);
+  await engine.runJob({ command: "sync", configPath: "/c" });
+
+  expect(engine.lastJob()?.forceOption).toEqual("empty");
+  expect((await engine.readLastRuns("/c"))?.sync?.forceOption).toEqual("empty");
+  expect(daemon.bodies.join()).not.toContain("force");
+});
+
+test("daemon engine - a successful run names no switch", async () => {
+  const engine = engineFor(fakeDaemon({ lastMessage: REFUSED }));
+  await engine.runJob({ command: "sync", configPath: "/c" });
+
+  expect(engine.lastJob()?.forceOption).toBeUndefined();
+  expect((await engine.readLastRuns("/c"))?.sync?.forceOption).toBeUndefined();
 });
 
 test("daemon engine - abort stops the daemon's task and counts as aborted", async () => {

@@ -20,6 +20,7 @@ import type {
   SnapRaidCommand,
   SnapRaidStatus,
 } from "@shared/types.ts";
+import { detectForceOption } from "@shared/force-option.ts";
 import { parseRunReport, type RunReport } from "../snapraid/run-report.ts";
 import {
   EngineBusyError,
@@ -366,6 +367,15 @@ export const toRunReport = (command: SnapRaidCommand, task: DaemonTask, aborted:
   };
 };
 
+/**
+ * The switch SnapRAID named when it stopped for safety, from the task's messages. Only offered
+ * to the user: a run gets it when they confirm it.
+ */
+const refusedWith = (task: DaemonTask) =>
+  task.status === "terminated" && task.exit_code !== 0
+    ? detectForceOption((task.messages ?? []).map((message) => message.text).join("\n"))
+    : undefined;
+
 // diff exits with 0 without changes and 2 with changes, anything else means it stopped early
 export const diffSucceeded = (task: DaemonTask): boolean =>
   task.status === "terminated" && (task.exit_code === 0 || task.exit_code === 2);
@@ -385,6 +395,7 @@ export const toLastRuns = (history: DaemonTask[]): LastRuns => {
       result: toRunReport(command, task, false, "").result,
       // The log is the daemon's, the UI's log viewer can't open it
       logFile: "",
+      forceOption: refusedWith(task),
     };
   };
   return { sync: last("sync"), scrub: last("scrub") };
@@ -572,6 +583,7 @@ export const createDaemonEngine = (options: DaemonEngineOptions): SnapRaidEngine
         processId: state.current?.processId ?? `daemon-${task.number}`,
         exitCode: output.exitCode,
         aborted,
+        forceOption: aborted ? undefined : refusedWith(task),
         finishedAt: new Date().toISOString(),
       };
       return outcome;

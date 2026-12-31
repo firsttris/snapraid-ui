@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiskReplacement } from "@shared/types.ts";
-import { clearReplacement, recordReplacementStep, saveReplacement } from "../../disks/disk-replacement.ts";
+import { clearReplacement, getReplacement, recordReplacementStep, saveReplacement } from "../../disks/disk-replacement.ts";
 import { createFakeEngine, type FakeEngine } from "../../engine/__tests__/fake-engine.ts";
 import { setEngine } from "../../engine/engine.ts";
 import { snapraidRoutes, startExternalJob } from "../snapraid.ts";
@@ -160,4 +160,19 @@ test("replace-disk/step - an aborted first check needs no confirmation", async (
   await saveReplacement(replacement({ steps: { fix: step("ok"), check: step("aborted") } }));
 
   expect((await sync()).status).toEqual(200);
+});
+
+// snapraid-daemon on another machine: the run's log can't be read, its messages are all there is
+test("replace-disk/step - a refused sync is remembered from the output when there is no log", async () => {
+  engine = createFakeEngine({
+    results: { sync: "error" },
+    consoleOutput: "If you want to 'sync' anyway, use 'snapraid --force-empty sync'.\n",
+  });
+  setEngine(engine);
+  await saveReplacement(replacement({ steps: { fix: step("ok") } }));
+
+  await sync();
+  while (engine.currentJob()) await Bun.sleep(1);
+
+  expect((await getReplacement(configPath))?.steps.sync?.forceOption).toEqual("empty");
 });
