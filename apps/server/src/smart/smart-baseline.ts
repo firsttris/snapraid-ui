@@ -39,9 +39,11 @@ export const applyCrcBaseline = (
   const state = { ...previous };
   const result = disks.map((disk) => {
     // A sleeping disk reports no attributes, its count is unknown rather than zero
-    if (disk.standby || !disk.attributes) return disk;
+    if (!disk.attributes) return disk;
     const key = diskKey(configPath, disk);
     const count = crcCount(disk);
+    // snapraid-daemon sends a sleeping disk's last values: rated like awake, nothing new to remember
+    if (disk.standby && state[key]?.count !== count) return disk;
     if (count === 0) {
       delete state[key];
       return disk;
