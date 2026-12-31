@@ -1,0 +1,3 @@
+- The documentation is `docs/`, published as a website by `website/`; write as much as needed and as little as possible.
+- Start page and overview exist in English (`docs/`) and German (`docs/de/`): change both in the same pull request.
+- For every change to Markdown, use the skill `.agents/skills/docs-review/SKILL.md`.

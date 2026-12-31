@@ -23,5 +23,7 @@ scripts/dev/sandbox/
 apps/web/src/paraglide/
 apps/web/project.inlang/cache/
 
-# MkDocs build (mkdocs build)
-site/
+
+# Documentation website (website/)
+website/dist/
+website/.astro/

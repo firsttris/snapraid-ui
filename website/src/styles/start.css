@@ -1,0 +1,38 @@
+/* What the start page (docs/index.md) needs beyond @speicherstadt/docs */
+
+/* The screenshots are whole pages, most of them taller than wide: the feature rows show their top part */
+.sl-markdown-content .showcase-feature .showcase-shot img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* Six cards: three columns on the desktop instead of a half-empty second row */
+@media screen and (min-width: 60em) {
+  .showcase-cards--sechs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.showcase-center .showcase-claim {
+  color: var(--sl-color-gray-2);
+}
+
+/* Phone: the install command wraps instead of scrolling sideways */
+@media screen and (max-width: 29.99em) {
+  .showcase-hero pre code {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .showcase-hero pre .code {
+    white-space: pre-wrap;
+  }
+}
+
+/* Dark: the main button in the app's cyan, as on the old site */
+:root[data-theme="dark"] .sl-markdown-content .md-button--primary {
+  background: #00d3f2;
+  color: #101828;
+}

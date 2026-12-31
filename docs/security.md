@@ -1,20 +1,25 @@
+---
+description: "Protect SnapRAID UI: login and passkeys, authentication proxies and what you should never expose to the internet."
+---
+
 # Security
 
-SnapRAID UI controls your array and runs with wide access to the host, so anyone who can use it can do a lot of damage. This page explains the built-in login, how to run behind a reverse or authentication proxy, and what you should and shouldn't expose.
+Treat access to SnapRAID UI like root access to your server. Turn on the [login](#built-in-login).
 
 ## What access to the UI means
 
-Treat access to SnapRAID UI like root access to your server:
+Anyone who can use the UI can do a lot of damage:
 
-- It runs SnapRAID commands that write to your disks, including `fix` to recover files or a whole disk, and sets the owner and permissions of the files it recovered.
-- It can edit every `snapraid.conf` added under *Manage arrays* and lists directories by path, inside the container, which runs as root, or on the host with the [installer](installation.md#without-docker), whose service runs as root too. Any file can be added there, so this is no protection against someone who can use the UI.
-- In the recommended setup the container is privileged, which gives processes in it broad access to the host's devices. Without Docker there is no container around it at all.
+- Run SnapRAID commands that write to your disks, including `fix` to recover files or a whole disk, which also sets owner and permissions of recovered files.
+- Edit every `snapraid.conf` added under *Manage arrays* and list any directory. Any file can be added there, so this is no protection. The container runs as root, and so does the service of the [installer](installation.md#without-docker).
+- Reach the host's devices: the recommended container is privileged, and without Docker there is no container at all.
 
-So: **never expose SnapRAID UI directly to the internet.** Keep it on your home network, or reach it through a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS and authentication.
+> [!WARNING]
+> **Never expose SnapRAID UI directly to the internet.** Keep it on your home network, or reach it through a VPN (WireGuard, Tailscale) or a reverse proxy with HTTPS and authentication.
 
 ## Built-in login
 
-The login is turned on by setting both environment variables:
+Set both variables to turn it on:
 
 ```yaml
     environment:
@@ -22,112 +27,95 @@ The login is turned on by setting both environment variables:
       - SNAPRAID_UI_PASSWORD=a-long-random-password
 ```
 
-If either one is missing, the login is off and the UI is open to anyone who can reach it. The backend logs `Login disabled` at startup in that case, and `Login enabled for user "<name>"` when it is on.
+**If either is missing, the UI is open to anyone who can reach it.** The log at startup says `Login disabled`, or `Login enabled for user "<name>"`.
 
-With the login on, every API request and the WebSocket need a valid session; without one the backend answers `401 Unauthorized` and the browser shows the login page. There is one user, with the username from the environment. Passwords are compared in constant time, and a wrong username takes as long to reject as a wrong password.
-
-For Podman, the Quadlet unit reads the password from a Podman secret instead of plain text, see [Installation](installation.md#podman-quadlet).
+- There is one user.
+- Without a valid session, the API and WebSocket answer `401 Unauthorized`. Exceptions: the health check, and [metrics](automation.md#prometheus-metrics) and [MCP](automation.md#ai-agents-mcp), which have their own tokens.
+- With Podman, keep the password in a [Podman secret](installation.md#podman-quadlet).
 
 ### Changing the password
 
-The key button next to *Log out* (at the bottom of the sidebar) opens *Sign-in*. Under *Password*, enter the current password and a new one with at least 12 characters. The new password:
+Click the key button next to *Log out* (bottom of the sidebar) to open *Password & passkeys*. Enter the current password and a new one with at least 12 characters.
 
-- replaces the one from `SNAPRAID_UI_PASSWORD` until you change that variable,
-- is stored as a PBKDF2-SHA256 hash (600,000 rounds) in `auth.json` in the data directory, never in plain text,
-- ends every other session, including their live connection for job output; the browser you changed it in stays signed in.
+The new password is stored only as a hash, applies until you change `SNAPRAID_UI_PASSWORD`, and signs out every other browser.
 
-**Forgot the password?** Set a new `SNAPRAID_UI_PASSWORD` (or a new `SNAPRAID_UI_USERNAME`) and restart the container or the service. At startup the backend sees that `auth.json` belongs to other credentials, removes it and logs `auth.json does not belong to SNAPRAID_UI_USERNAME and SNAPRAID_UI_PASSWORD`: the password from the environment applies again, and all passkeys are gone. The same happens when `auth.json` is not valid JSON.
+**Forgot the password?** Set a new `SNAPRAID_UI_PASSWORD` (or `SNAPRAID_UI_USERNAME`) and restart the container or service. The new one applies and **all passkeys are removed**. The log says `auth.json does not belong to SNAPRAID_UI_USERNAME and SNAPRAID_UI_PASSWORD`. A damaged `auth.json` (invalid JSON) is reset the same way.
 
 ### Passkeys
 
-A passkey signs you in with your fingerprint, face or device PIN instead of the password. Add one under *Sign-in* → *Passkeys* → *Add passkey*: give it a name, confirm with the password, and your browser or phone creates it. The login page then shows *Sign in with a passkey*. The password keeps working next to it.
+Sign in with your fingerprint, face or device PIN. Under *Password & passkeys* → *Passkeys* → *Add passkey*, give it a name and confirm with your password. The login page then shows *Sign in with a passkey*; the password keeps working too.
 
-- **WebAuthn needs HTTPS with a host name**, such as `https://nas.example.org` behind a [reverse proxy](#behind-a-reverse-proxy), or `http://localhost`. Over `http://` or an IP address (`http://192.168.1.10:3000`) the browser refuses passkeys, and *Sign-in* says so.
-- A passkey belongs to the host name it was made on and only works there. Opening the UI under another name needs a passkey of its own.
-- Adding one asks for the password again, so someone with a stolen session cannot add their own.
-- A passkey login needs user verification (fingerprint, face or PIN) and counts against the same [lockout](#failed-logins-and-lockout) as a password login.
-- Rename or delete passkeys in *Sign-in*. Setting a new `SNAPRAID_UI_PASSWORD` removes all of them (see above).
+- **Needs HTTPS with a host name**, such as `https://nas.example.org` behind a [reverse proxy](#behind-a-reverse-proxy), or `http://localhost`. It doesn't work over `http://` or an IP address (`http://192.168.1.10:3000`).
+- A passkey only works on the host name it was made on.
+- A passkey login counts against the same [lockout](#failed-logins-and-lockout).
+- Rename or delete passkeys in the same dialog.
 
 ### Sessions
 
-After signing in, the browser gets a session cookie:
+A login lasts `SNAPRAID_UI_SESSION_HOURS` (default 168 hours, 7 days) and survives restarts and updates. The `snapraid_session` cookie is `HttpOnly` and `SameSite=Strict`, plus `Secure` over [HTTPS](#behind-a-reverse-proxy).
 
-| Property | Value |
-|---|---|
-| Name | `snapraid_session` |
-| Contents | A signed token (JWT, HS256) with the username and expiry |
-| Lifetime | `SNAPRAID_UI_SESSION_HOURS`, default 168 hours (7 days) |
-| Flags | `HttpOnly`, `SameSite=Strict`, `Path=/`; `Secure` when the request arrived over HTTPS (see [below](#behind-a-reverse-proxy)) |
+To end sessions:
 
-Sessions are not stored on the server. The token is signed with a key made of the random `.session-secret` in the data directory and a hash of the username and the password. That means:
-
-- Sessions survive restarts and updates.
-- **Changing the username or password ends all sessions**, in the environment or in *Sign-in* (there, the browser you changed it in stays signed in).
-- Deleting `.session-secret` and restarting the container (or `systemctl restart snapraid-ui`) also ends all sessions.
-- *Log out* (at the bottom of the sidebar) deletes the cookie in that browser. A copy of the token stays valid until it expires, so if you suspect a session was stolen, change the password.
-
-When a session expires, the next request sends you back to the login page.
+- **Change the username or password:** ends all sessions (changed in the UI, your current browser stays signed in).
+- **Delete `.session-secret`** in the data directory and restart the container (or `systemctl restart snapraid-ui`): ends all sessions.
+- ***Log out*:** only removes the cookie in that browser. A stolen copy stays valid until it expires, so **if you suspect theft, change the password**.
 
 ### Failed logins and lockout
 
-To slow down password guessing:
+- **5 failed attempts** block that client address for the rest of a **15-minute** window from the first failure. The login page shows a countdown.
+- Wrong passwords (also in *Password & passkeys*) and unknown passkeys count. Each failure is delayed by half a second.
+- A successful login resets the counter; restarting the container or service clears all.
 
-- Every failed login waits half a second before it answers.
-- Wrong passwords, unknown passkeys and a wrong password in *Sign-in* (to change it or add a passkey) all count.
-- After **5 failed attempts**, further logins from the same client address are refused for the rest of a **15-minute** window that starts with the first failure. The login page shows a countdown (*Too many failed attempts. Try again in …*).
-- A successful login resets the counter for that address.
-
-The counters are kept in memory, so restarting the container or the service clears them.
-
-The client address is the address of the connection, not a header a client could set. Behind a reverse proxy, that is the proxy, so **all users share one counter**: five wrong passwords from anyone lock everyone out for up to 15 minutes. Restart the container if that locks you out.
+> [!NOTE]
+> Behind a reverse proxy, **all users share one counter**, the proxy's address: five wrong passwords from anyone lock everyone out for up to 15 minutes. Restart the container if that happens to you.
 
 ## Behind a reverse proxy
 
-A reverse proxy is the usual way to add HTTPS. Set it up as described in [Installation](installation.md#reverse-proxy-and-https), and keep these points in mind:
+[Set up the proxy](installation.md#reverse-proxy-and-https), then check:
 
-- **Only the proxy should reach the container.** Bind the port to localhost (`127.0.0.1:3000:80`) or use a shared Docker network without publishing a port. Without Docker, set `SNAPRAID_UI_HOST=127.0.0.1` when the proxy runs on the same host, otherwise limit the port with a firewall.
-- **Let the proxy send `X-Forwarded-Proto`.** The connection from your proxy is plain HTTP, so the backend only sets the `Secure` cookie flag when the proxy says the browser used HTTPS with `X-Forwarded-Proto: https`. Caddy and Traefik send it on their own, for Nginx add `proxy_set_header X-Forwarded-Proto $scheme;`. Without it the cookie is still `HttpOnly` and `SameSite=Strict`; configure your proxy to redirect HTTP to HTTPS either way, so the browser never sends the cookie unencrypted.
+- **Only the proxy reaches the UI.** Bind the port to localhost (`127.0.0.1:3000:80`) or use a shared Docker network without publishing a port. Without Docker, set `SNAPRAID_UI_HOST=127.0.0.1` if the proxy is on the same host, otherwise use a firewall.
+- **It sends `X-Forwarded-Proto: https`**, so the cookie gets the `Secure` flag. Caddy and Traefik do this on their own; for Nginx add `proxy_set_header X-Forwarded-Proto $scheme;`.
+- **It redirects HTTP to HTTPS**, so the cookie is never sent unencrypted.
 
 ## Using an authentication proxy instead
 
-If you already run an authentication proxy such as Authelia, Authentik or oauth2-proxy, you can leave the built-in login off and let the proxy handle sign-in:
+With Authelia, Authentik, oauth2-proxy or similar, you can leave the built-in login off:
 
 1. Remove `SNAPRAID_UI_USERNAME` and `SNAPRAID_UI_PASSWORD`.
-2. Make sure the container or service is reachable **only** through the proxy (see above). With the login off, anyone who reaches its port directly has full access.
+2. Make sure the UI is reachable **only** through the proxy (see above). Anyone who reaches its port directly has full access.
 3. Protect the whole host name, including `/api` and `/ws`.
-
-Without the built-in login, the sidebar shows no user and no *Log out* button.
 
 ## Cross-origin requests
 
-The browser sends the session cookie only with requests from SnapRAID UI itself (`SameSite=Strict`), and the backend allows cross-origin requests with credentials only from pages on the same host name (such as the development frontend on another port). Together, this keeps other websites you visit from acting with your session.
+Websites on other host names can't act on SnapRAID UI through your browser, whether the login is on or not. A page from the **same host name on another port is trusted**. Scripts and `curl` are not affected. Behind a proxy, [pass on the host name](installation.md#reverse-proxy-and-https).
 
-The backend also refuses requests that change something when they come from another website, whether the login is on or not: a request needs a JSON body, which browsers send to another origin only with the backend's permission, or an `Origin` with the host name of SnapRAID UI. Scripts and `curl` send no `Origin` and are not affected. The WebSocket checks the `Origin` as well, so a reverse proxy has to pass on the host name (`Host` or `X-Forwarded-Host`), as in the [examples](installation.md#reverse-proxy-and-https).
-
-This does not replace the login: anyone in your network can still open the UI when it is off.
+This does not replace the login: with it off, anyone in your network can still open the UI.
 
 ## What is stored
 
-Everything lives in the data directory, see [Configuration](configuration.md#data-directory). Security-relevant files:
+Security-relevant files in the [data directory](configuration.md#data-directory):
 
 | File | Contents | Protection |
 |---|---|---|
-| `.session-secret` | Key that signs sessions | Created with file mode `600` |
-| `auth.json` | The password set in *Sign-in* (PBKDF2 hash), the passkeys' public keys, and a hash of the environment credentials it belongs to | File mode `600`. Not part of a backup. |
-| `notifications.json` | Notification settings, including the SMTP password and ntfy token | Plain text. The API never sends them back to the browser; the form shows a placeholder instead. |
-| `engine.json` | snapraid-daemon addresses and passwords | Plain text, file mode `600`. The API never sends the passwords back to the browser. |
+| `.session-secret` | Key that signs sessions | File mode `600` |
+| `auth.json` | Password set in the UI (hashed), passkeys' public keys, a hash of the environment login | File mode `600`, not in backups |
+| `notifications.json` | SMTP password, ntfy token | Plain text, file mode `600`. Not sent back to the browser. |
+| `home-assistant.json` | MQTT password | Plain text, file mode `600`. Not sent back to the browser. |
+| `engine.json` | snapraid-daemon addresses and passwords | Plain text, file mode `600`. Passwords are not sent back to the browser. |
+| `maintenance.json` | Metrics and MCP access tokens | Plain text |
 | `config.json`, `schedules.json`, histories | Settings and disk data | Plain text |
 | `logs/` | SnapRAID output, including file names from your disks | Plain text |
 
-The password from the environment is never written to disk; it only exists in the environment of the container. A password changed in *Sign-in* is stored only as a hash. The [installer](installation.md#without-docker) keeps it in `/etc/snapraid-ui/snapraid-ui.env`, readable only by root (file mode `600`).
+The app never writes the environment password in plain text; the [installer](installation.md#without-docker) keeps it in `/etc/snapraid-ui/snapraid-ui.env` (file mode `600`, root only).
 
-A backup from *Download backup* contains the notification passwords and tokens in plain text. Keep backup files private.
+> [!WARNING]
+> A file from *Download backup* contains these passwords and tokens in plain text. Keep it private.
 
 ## Checklist
 
-- [ ] Login enabled with a long, random password (or passkeys, behind HTTPS), or an authentication proxy in front
+- [ ] Login on with a long, random password (or passkeys, behind HTTPS), or an authentication proxy in front
 - [ ] Not reachable from the internet, or only through a VPN or an HTTPS proxy
 - [ ] Only container port 80 published, and only to the proxy if you use one; without Docker, `SNAPRAID_UI_HOST=127.0.0.1` or a firewall
 - [ ] Data directory and backup files readable only by you
-- [ ] Metrics and the MCP endpoint off, or their tokens kept private; the MCP endpoint's actions only allowed if you need them
-- [ ] `--privileged` only if you need SMART data (see [Installation](installation.md#privileged-mode-and-smart))
+- [ ] Metrics and the MCP endpoint off, or their tokens kept private; MCP actions only allowed if you need them
+- [ ] `--privileged` only if you need [SMART data](installation.md#privileged-mode-and-smart)
