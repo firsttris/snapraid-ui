@@ -1,5 +1,5 @@
 // A failed data disk replaced in the wizard: fix restores it onto the new disk from parity
-import { chmod, chown, mkdir, rm, stat } from 'node:fs/promises'
+import { chmod, chown, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createArray } from '../harness/array'
 import { expect, test } from '../harness/fixtures'
@@ -56,4 +56,48 @@ test('a replaced disk gets its files back, owned like the same folders on the ot
   await expect(wizard.getByText('d2 has been replaced')).toBeVisible()
   await wizard.getByRole('button', { name: 'Done' }).click()
   expect(await array.snapraid('diff')).toMatch(/No differences/)
+})
+
+test('after a failed fix the wizard asks before the sync drops the missing files', async ({ page, app }) => {
+  const array = await createArray('replace-failed', {
+    files: { d1: { 'movies/old.mkv': 60 }, d2: { 'movies/trailer.mkv': 120, 'music/song.flac': 40 } },
+  })
+  await rm(array.disk('d2'), { recursive: true })
+  const newDisk = array.disk('d2-new')
+  await mkdir(newDisk)
+  // Damaged content files: fix stops before it restores or counts anything
+  const contents = ['parity', 'content'].map((dir) => join(array.dir, dir, 'snapraid.content'))
+  // Moved, not read: against the image they belong to root
+  for (const content of contents) {
+    await rename(content, `${content}.intact`)
+    await writeFile(content, 'damaged')
+  }
+  await app.addArray(array, 'Replace failed')
+
+  await page.goto('/array')
+  await page.getByRole('listitem').filter({ hasText: '/d2/' }).getByRole('button', { name: 'Replace' }).click()
+  const wizard = page.getByRole('dialog', { name: 'Replace disk d2' })
+  await wizard.getByLabel('Mount point of the new disk').fill(`${newDisk}/`)
+  await wizard.getByRole('button', { name: 'Start recovery' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Start recovery' }).click()
+  await app.waitForIdle()
+
+  await expect(wizard.getByText('The fix failed.')).toBeVisible()
+  for (const content of contents) await rename(`${content}.intact`, content)
+
+  const confirmation = page.getByRole('alertdialog')
+  await wizard.getByRole('button', { name: 'Start sync' }).click()
+  await expect(confirmation).toContainText('run the fix again')
+  await page.screenshot({ path: test.info().outputPath('confirm.png'), animations: 'disabled' })
+  await confirmation.getByRole('button', { name: 'Cancel' }).click()
+  await expect(wizard.getByRole('button', { name: 'Start sync' })).toBeEnabled()
+
+  // Still possible, some disks can't be restored completely
+  await wizard.getByRole('button', { name: 'Start sync' }).click()
+  await confirmation.getByRole('button', { name: 'Start sync' }).click()
+  // The sync runs; here SnapRAID itself then refuses, as not one file of d2 came back
+  await expect(wizard.getByText('Log: sync-')).toBeVisible()
+  await app.waitForIdle()
+  await wizard.getByRole('button', { name: 'Stop replacing' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Stop replacing' }).click()
 })

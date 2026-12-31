@@ -147,7 +147,7 @@ Each step shows restored and unrecoverable blocks, errors and the log file. You 
 > [!WARNING]
 > - **After the sync, fix cannot be retried.** Only sync once you are satisfied with the result.
 > - **Only the wizard syncs** while the replacement is in progress: files not restored yet would drop out of the parity. Every other sync is refused (dashboard, Home Assistant button, AI agent, removing a disk). Don't run `snapraid sync` in a terminal either.
-> - **A failed fix:** run it again before you sync. The wizard offers **Start sync** anyway, without asking.
+> - **A failed fix:** run it again before you sync, or the files not restored yet are lost. **Start sync** asks first; it stays available for disks that can't be restored completely. After an aborted fix there is no **Start sync**.
 > - **Blocks that could not be restored:** the affected files get the extension `.unrecoverable`, and the wizard asks again before you sync. If files were deleted after the last sync, restoring them may help before you run fix again.
 
 - When the sync succeeds, click **Done**.

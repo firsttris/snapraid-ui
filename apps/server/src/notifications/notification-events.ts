@@ -366,12 +366,40 @@ export const diffSmartProblems = (
   const ownKeys = (key: string) => key.startsWith(`${configPath}|`);
   const state = Object.fromEntries(Object.entries(previous).filter(([key]) => !ownKeys(key)));
   const report: Array<{ disk: SmartDiskInfo; assessment: SmartAssessment }> = [];
+  const awake = new Set(disks.filter((disk) => !disk.standby).map((disk) => smartKey(configPath, disk)));
 
   disks.forEach((disk) => {
     const assessment = assessSmart(disk, threshold);
     const problem = smartSignature(assessment);
-    if (!problem) return;
     const key = smartKey(configPath, disk);
+
+    if (disk.standby) {
+      // SnapRAID shows nothing of a sleeping disk, so what is known by its name stays, its serial may be missing;
+      // `awake` spares the other devices of a split parity. snapraid-daemon sends the last values, matched by serial
+      const known = Object.entries(previous).filter(([other]) =>
+        problem && disk.serial
+          ? other === key
+          : other.startsWith(`${configPath}|${disk.name}|`) && !awake.has(other)
+      );
+      if (known.length > 0) {
+        const stored = known.flatMap(([, signature]) => signature.split("|"));
+        // Level first, then the reasons; a sleeping disk has no status
+        const reasons = problem?.split("|").slice(1) ?? [];
+        const escalated = assessment.level === "critical" && !stored.includes("critical");
+        if (!escalated && reasons.every((reason) => stored.includes(reason))) {
+          Object.assign(state, Object.fromEntries(known));
+          return;
+        }
+        // The status stays, so waking up is not reported a second time
+        const level = stored.includes("critical") ? "critical" : assessment.level;
+        const status = stored.filter((part) => part.startsWith("status:"));
+        state[key] = [level, ...status, ...reasons].join("|");
+        report.push({ disk, assessment });
+        return;
+      }
+    }
+
+    if (!problem) return;
     state[key] = problem;
     if (previous[key] !== problem) report.push({ disk, assessment });
   });

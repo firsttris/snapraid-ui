@@ -574,11 +574,12 @@ export const startDiskReplacement = async (
 export const runDiskReplacementStep = async (
   configPath: string,
   step: ReplacementStep,
+  confirmed?: boolean,
 ): Promise<void> => {
   const response = await apiFetch(`${API_BASE}/snapraid/replace-disk/step`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ configPath, step }),
+    body: JSON.stringify({ configPath, step, confirmed }),
   })
   if (!response.ok) {
     throw await apiError(response)

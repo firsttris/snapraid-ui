@@ -7,6 +7,7 @@ import {
   resolveSecrets,
   validateNotificationSettings,
 } from "../notifications.ts";
+import { toSmartDisks } from "../../engine/daemon-engine.ts";
 import { buildRunNotification, buildSkipNotification, diffDegradedDisks, diffSmartProblems, heartbeatAfterRun } from "../notification-events.ts";
 import { failedReport, parseRunReport } from "../../snapraid/run-report.ts";
 import { combineResults, scheduleSteps } from "../../schedule/scheduler.ts";
@@ -180,6 +181,70 @@ test("diffSmartProblems - a growing sector count is reported again, a drifting t
 
   const hot = diffSmartProblems(cfg, [disk({ temperature: 52 })], 25, {});
   expect(diffSmartProblems(cfg, [disk({ temperature: 54 })], 25, hot.state).report).toEqual([]);
+});
+
+test("diffSmartProblems - a disk in standby keeps its known problem, waking up is no news", () => {
+  const cfg = "/cfg/a.conf";
+  const failing = disk({ status: "PREFAIL" });
+  const first = diffSmartProblems(cfg, [failing], 25, {});
+
+  // `snapraid smart` leaves a sleeping disk alone; the serial it takes from the system may be missing
+  const asleep = disk({ status: "UNKNOWN", standby: true, serial: undefined });
+  const sleeping = diffSmartProblems(cfg, [asleep], 25, first.state);
+  expect(sleeping.report).toEqual([]);
+
+  expect(diffSmartProblems(cfg, [failing], 25, sleeping.state).report).toEqual([]);
+});
+
+test("diffSmartProblems - a sleeping disk with the daemon's cached values is no news either", () => {
+  const cfg = "/cfg/a.conf";
+  const attributes = [{ id: 5, name: "Reallocated_Sector_Ct", value: 98, worst: 98, threshold: 10, raw: "8", flag: "" }];
+  const failing = disk({ status: "PREFAIL", attributes });
+  const first = diffSmartProblems(cfg, [failing], 25, {});
+
+  const sleeping = diffSmartProblems(cfg, [{ ...failing, status: "UNKNOWN", standby: true }], 25, first.state);
+  expect(sleeping.report).toEqual([]);
+  expect(diffSmartProblems(cfg, [failing], 25, sleeping.state).report).toEqual([]);
+});
+
+// snapraid-daemon sends its last values whatever the power state
+const daemonRead = (power: "active" | "standby", sectors: number, serial = "S1") =>
+  toSmartDisks({
+    data_disks: [{
+      name: "d1",
+      devices: [{
+        node: "/dev/sda",
+        serial,
+        power,
+        smart: { prefail: true, attributes: [{ name: "Reallocated_Sector_Ct", raw: sectors, norm: 90, worst: 90, thresh: 10 }] },
+      }],
+    }],
+  });
+
+test("diffSmartProblems - a problem that grew on a sleeping daemon disk is reported, once", () => {
+  const first = diffSmartProblems("/c", daemonRead("active", 8), 25, {});
+  const sleeping = diffSmartProblems("/c", daemonRead("standby", 400), 25, first.state);
+  expect(sleeping.report.length).toEqual(1);
+
+  expect(diffSmartProblems("/c", daemonRead("standby", 400), 25, sleeping.state).report).toEqual([]);
+  expect(diffSmartProblems("/c", daemonRead("active", 400), 25, sleeping.state).report).toEqual([]);
+});
+
+test("diffSmartProblems - another disk that is asleep is reported, though one of its name is known", () => {
+  const first = diffSmartProblems("/c", daemonRead("active", 8), 25, {});
+  expect(diffSmartProblems("/c", daemonRead("standby", 8, "S2"), 25, first.state).report.length).toEqual(1);
+});
+
+test("diffSmartProblems - a sleeping daemon disk whose warning became critical is reported, once", () => {
+  const read = (power: "active" | "standby", probability: number) =>
+    toSmartDisks({
+      data_disks: [{ name: "d1", devices: [{ node: "/dev/sda", serial: "S1", power, failure_probability: probability, smart: {} }] }],
+    });
+  const first = diffSmartProblems("/c", read("active", 0.3), 25, {});
+  const sleeping = diffSmartProblems("/c", read("standby", 0.7), 25, first.state);
+
+  expect(sleeping.report.length).toEqual(1);
+  expect(diffSmartProblems("/c", read("active", 0.7), 25, sleeping.state).report).toEqual([]);
 });
 
 test("diffSmartProblems - keeps the state of other configs", () => {

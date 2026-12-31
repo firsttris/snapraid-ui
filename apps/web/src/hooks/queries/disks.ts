@@ -273,10 +273,12 @@ export const useRunDiskReplacementStep = () => {
     mutationFn: ({
       configPath,
       step,
+      confirmed,
     }: {
       configPath: string
       step: ReplacementStep
-    }) => runDiskReplacementStep(configPath, step),
+      confirmed?: boolean
+    }) => runDiskReplacementStep(configPath, step, confirmed),
     onSuccess: (_, { configPath }) => invalidate(configPath),
   })
 }

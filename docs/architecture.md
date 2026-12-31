@@ -437,7 +437,7 @@ The editing calls (`add-*`, `remove-*`, `set-*`, `smartignore`) take `configPath
 | POST | `/api/snapraid/remove-data-disk` | Point the disk at an empty directory, start `sync -E`, remove it from the config on success | Body `{configPath, diskName}`. `409` if a job runs or a disk is being replaced |
 | GET | `/api/snapraid/replace-disk` | Replacement in progress or `null` | Query `path`. Returns `DiskReplacement` |
 | POST | `/api/snapraid/replace-disk` | Point the disk at its new location, start `fix -d <disk>` | Body `{configPath, diskName, newPath}`; the directory must exist. `409` if a job or another replacement runs |
-| POST | `/api/snapraid/replace-disk/step` | Run a step again or the next one | Body `{configPath, step}`: `fix`, `check` (`check -a -d`, data disks only) or `sync`; `fix` first |
+| POST | `/api/snapraid/replace-disk/step` | Run a step again or the next one | Body `{configPath, step, confirmed?}`: `fix`, `check` (`check -a -d`, data disks only) or `sync`; `fix` first. `409` for a `sync` without `confirmed` if `fix` did not restore everything |
 | DELETE | `/api/snapraid/replace-disk` | Close or give up; the config keeps the new path | Query `path` |
 
 ### Logs
