@@ -819,6 +819,7 @@
   "server_error_passkey_invalid": "The browser’s answer for the passkey is invalid: {reason}",
   "server_error_passkey_unknown": "This passkey is not set up here",
   "server_error_replacement_running": "Disk '{disk}' is still being replaced",
+  "server_error_sync_during_replacement": "Disk '{disk}' is being replaced, a sync now would lose the files not restored yet. Finish under “Continue replacing” on the configuration page, or end it there with “Stop replacing”.",
   "server_error_not_a_directory": "{path} does not exist or is not a directory",
   "server_error_no_replacement": "No disk replacement in progress",
   "server_error_run_fix_first": "Run fix first",

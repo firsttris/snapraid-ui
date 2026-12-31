@@ -67,7 +67,7 @@ Check with *Test connection*; after saving, the card shows *Connected* or *Not c
 | *disk* temperature, *disk* used | sensor (°C, %) | From the last SMART and status read |
 | Sync, Scrub | button | Starts the job, scrub with the default plan |
 
-- The *Sync* button skips the sync when `diff` reports more than 50 deleted or 100 changed files; you get the *A scheduled job was skipped* notification. Nothing starts while another job runs.
+- The *Sync* button skips the sync when `diff` reports more than 50 deleted or 100 changed files; you get the *A scheduled job was skipped* notification. The same while [a disk is being replaced](disks.md#replacing-a-failed-disk). Nothing starts while another job runs.
 - Publishing never wakes a disk.
 - `snapraid-ui/status` is `online` or `offline`; while offline the entities are unavailable.
 
@@ -219,7 +219,7 @@ For Cursor, in `~/.cursor/mcp.json`:
 | `list_schedules` | Schedules with next run and last outcome |
 | `list_mounts`, `check_array_setup` | Disks that can become an array, and a preview of its `snapraid.conf` |
 | `read_documentation` | This documentation (also MCP resources) |
-| `start_job` | Sync or scrub. A sync is skipped when `diff` reports more than 50 deleted or 100 changed files |
+| `start_job` | Sync or scrub. A sync is skipped when `diff` reports more than 50 deleted or 100 changed files, or while a disk is being replaced |
 | `abort_job` | Stops the running job |
 | `run_schedule`, `skip_schedule_run` | Runs a schedule now, skips its next run or takes that back |
 | `create_array` | Writes a new `snapraid.conf`, as the [setup wizard](disks.md#set-up-a-new-array) does. Never overwrites, syncs nothing |

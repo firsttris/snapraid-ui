@@ -373,7 +373,7 @@ A SnapRAID config is addressed by its path as stored in `config.json` (relative 
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| POST | `/api/snapraid/execute` | Start a job | Body `{command, configPath, args?}`: `command` is a `SnapRaidCommand` (`sync`, `scrub`, `check`, `fix`, `touch`, `status`, `diff`, …), `args` extra SnapRAID arguments, e.g. `["-p", "new"]`, `["-h"]` or `["--force-empty"]`. `409` if a job runs. Output via [WebSocket](#websocket) |
+| POST | `/api/snapraid/execute` | Start a job | Body `{command, configPath, args?}`: `command` is a `SnapRaidCommand` (`sync`, `scrub`, `check`, `fix`, `touch`, `status`, `diff`, …), `args` extra SnapRAID arguments, e.g. `["-p", "new"]`, `["-h"]` or `["--force-empty"]`. `409` if a job runs, or for `sync` while a disk is being replaced. Output via [WebSocket](#websocket) |
 | GET | `/api/snapraid/current-job` | Running job or `null` | `RunningJob`: `{command, configPath, startTime, processId, aborting?, logFile?, progress?}` |
 | GET | `/api/snapraid/last-job` | Last finished job or `null` | `FinishedJob`: `{command, processId, exitCode, aborted, error?, forceOption?, finishedAt}` |
 | POST | `/api/snapraid/abort` | Abort the job (SIGINT) | `404` if none. Returns `{success}` |
@@ -434,7 +434,7 @@ The editing calls (`add-*`, `remove-*`, `set-*`, `smartignore`) take `configPath
 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
-| POST | `/api/snapraid/remove-data-disk` | Point the disk at an empty directory, start `sync -E`, remove it from the config on success | Body `{configPath, diskName}`. `409` if a job runs |
+| POST | `/api/snapraid/remove-data-disk` | Point the disk at an empty directory, start `sync -E`, remove it from the config on success | Body `{configPath, diskName}`. `409` if a job runs or a disk is being replaced |
 | GET | `/api/snapraid/replace-disk` | Replacement in progress or `null` | Query `path`. Returns `DiskReplacement` |
 | POST | `/api/snapraid/replace-disk` | Point the disk at its new location, start `fix -d <disk>` | Body `{configPath, diskName, newPath}`; the directory must exist. `409` if a job or another replacement runs |
 | POST | `/api/snapraid/replace-disk/step` | Run a step again or the next one | Body `{configPath, step}`: `fix`, `check` (`check -a -d`, data disks only) or `sync`; `fix` first |

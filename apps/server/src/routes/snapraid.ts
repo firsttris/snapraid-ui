@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { createSnapRaidRunner } from "../snapraid/snapraid-runner.ts";
 import type { LogManager } from "../snapraid/log-manager.ts";
-import { type RestoreFile, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
+import { type RestoreFile, type ScheduleOutcome, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
 import { snapraidCommand, resolveFromBase } from "../config/config.ts";
 import {diskManagementRoutes} from "./disk-management.ts";
 import { DiskRemovalError, ensureEmptyDir, finalizeDataDiskRemoval, prepareDataDiskRemoval } from "../disks/disk-removal.ts";
@@ -14,6 +14,7 @@ import { rememberStatus } from "../snapraid/status-cache.ts";
 import { parseStatusOutput } from "../parsers/status-parser.ts";
 import { parseCheckOutput } from "../parsers/check-parser.ts";
 import { createDiskReplacementRoutes } from "./disk-replacement.ts";
+import { getActiveReplacement } from "../disks/disk-replacement.ts";
 import { notifyManualRun, notifySkipped } from "../notifications/notification-events.ts";
 import { checkSyncGuard } from "../schedule/scheduler.ts";
 import { isSuccessful } from "../snapraid/run-report.ts";
@@ -297,15 +298,24 @@ snapraid.post("/heal", async (c) => {
 // the defaults of a new schedule. Nobody looks at a preview there.
 const EXTERNAL_SYNC_GUARD = { command: "sync" as const, maxDeletedFiles: 50, maxUpdatedFiles: 100 };
 
+const checkExternalSync = async (configPath: string): Promise<ScheduleOutcome | null> => {
+  const skip = await getActiveReplacement(configPath) ? null : await checkSyncGuard(getEngine(), EXTERNAL_SYNC_GUARD, configPath);
+  // Asked after the guard's diff, a replacement may have started meanwhile
+  return await getActiveReplacement(configPath)
+    ? { timestamp: new Date().toISOString(), result: "skipped", skipReason: "recovery_in_progress" }
+    : skip;
+};
+
 /**
- * Start sync or scrub for an outside caller. A sync goes through the sync guard first; when it
- * stops the sync, a "skipped" notification says why. Throws when the job can't start.
+ * Start sync or scrub for an outside caller. A sync waits for a disk replacement and goes through
+ * the sync guard first; when one stops it, a "skipped" notification says why. Throws when the job
+ * can't start.
  */
 export const startExternalJob = async (configPath: string, command: "sync" | "scrub", label: string): Promise<void> => {
   const engine = getEngine();
   if (engine.currentJob()) throw new Error("Another job is running");
   if (command === "sync") {
-    const skip = await checkSyncGuard(engine, EXTERNAL_SYNC_GUARD, configPath);
+    const skip = await checkExternalSync(configPath);
     if (skip) {
       await notifySkipped(label, configPath, skip);
       throw new Error(`Sync skipped: ${skip.skipReason}`);
@@ -333,7 +343,13 @@ snapraid.post("/execute", async (c) => {
     return c.json({ error: msg("server_error_job_running") }, 409);
   }
 
-  startJob(command, resolveFromBase(relativePath), args);
+  const configPath = resolveFromBase(relativePath);
+  const replacement = command === "sync" ? await getActiveReplacement(configPath) : null;
+  if (replacement) {
+    return c.json({ error: msg("server_error_sync_during_replacement", { disk: replacement.diskName }) }, 409);
+  }
+
+  startJob(command, configPath, args);
   return c.json({ success: true, message: "Command started" });
 });
 
@@ -351,6 +367,11 @@ snapraid.post("/remove-data-disk", async (c) => {
   }
 
   const configPath = resolveFromBase(relativePath);
+  // Its sync -E would drop the files not restored yet, too
+  const replacement = await getActiveReplacement(configPath);
+  if (replacement) {
+    return c.json({ error: msg("server_error_sync_during_replacement", { disk: replacement.diskName }) }, 409);
+  }
 
   try {
     const { config, emptyDir } = prepareDataDiskRemoval(await readFile(configPath, "utf8"), diskName);

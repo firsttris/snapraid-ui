@@ -11,7 +11,7 @@ import type { SnapRaidEngine } from "../engine/engine.ts";
 import { existsSync } from "../system/fs.ts";
 import { resolveFromBase } from "../config/config.ts";
 import { failedReport, isSuccessful, type RunReport } from "../snapraid/run-report.ts";
-import { isReplacementInProgress } from "../disks/disk-replacement.ts";
+import { getActiveReplacement } from "../disks/disk-replacement.ts";
 import { withCrcBaseline } from "../smart/smart-baseline.ts";
 import { recordSmartHistory } from "../smart/smart-history.ts";
 import { heartbeatAfterRun, notifyRun, notifySkipped, notifySmart } from "../notifications/notification-events.ts";
@@ -255,7 +255,7 @@ export const executeScheduledCommand = async (
   }
 
   const check = async (): Promise<ScheduleOutcome | null> =>
-    await isReplacementInProgress(schedule.configPath)
+    await getActiveReplacement(schedule.configPath)
       ? skipped({ skipReason: "recovery_in_progress" })
       : await checkDisksGuard(engine, schedule, snapraidConfigPath) ??
         await checkSyncGuard(engine, schedule, snapraidConfigPath);

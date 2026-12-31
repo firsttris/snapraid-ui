@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
  * Replacing a failed disk follows "Recovering" in the SnapRAID manual:
  * 1. point the `data` or `parity` line to the new disk, 2. `fix -d NAME`,
  * 3. optionally `check -a -d NAME`, 4. `sync`.
- * Scheduled jobs of the config are paused until the sync is done.
+ * Scheduled jobs of the config are paused until the sync is done, and no other sync starts.
  */
 
 export class DiskReplacementError extends Error {}
@@ -138,9 +138,10 @@ export const clearReplacement = async (configPath: string): Promise<void> => {
 };
 
 /**
- * Scheduled jobs of a config wait while one of its disks is being replaced
+ * The replacement of a config that still waits for its sync. Until then a sync from anywhere but the
+ * wizard would drop the files not restored yet from parity, so it must not start.
  */
-export const isReplacementInProgress = async (configPath: string): Promise<boolean> => {
+export const getActiveReplacement = async (configPath: string): Promise<DiskReplacement | null> => {
   const replacement = await getReplacement(configPath);
-  return !!replacement && !replacement.completedAt;
+  return replacement && !replacement.completedAt ? replacement : null;
 };

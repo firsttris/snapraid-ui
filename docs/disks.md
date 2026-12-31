@@ -146,12 +146,12 @@ Each step shows restored and unrecoverable blocks, errors and the log file. You 
 
 > [!WARNING]
 > - **After the sync, fix cannot be retried.** Only sync once you are satisfied with the result.
-> - Only *scheduled* jobs are paused. Don't start a sync yourself (dashboard, Home Assistant button, AI agent) while the replacement is in progress: files not restored yet drop out of the parity.
+> - **Only the wizard syncs** while the replacement is in progress: files not restored yet would drop out of the parity. Every other sync is refused (dashboard, Home Assistant button, AI agent, removing a disk). Don't run `snapraid sync` in a terminal either.
 > - **A failed fix:** run it again before you sync. The wizard offers **Start sync** anyway, without asking.
 > - **Blocks that could not be restored:** the affected files get the extension `.unrecoverable`, and the wizard asks again before you sync. If files were deleted after the last sync, restoring them may help before you run fix again.
 
 - When the sync succeeds, click **Done**.
-- **Stop replacing** ends the wizard early: the config keeps pointing to the new disk and scheduled jobs run again. Only do this to finish by hand.
+- **Stop replacing** ends the wizard early: the config keeps pointing to the new disk and scheduled jobs and other syncs run again. Only do this to finish by hand.
 
 > [!NOTE]
 > Scheduled jobs of this configuration are skipped meanwhile (see [Scheduling](scheduling.md)). One disk per configuration can be replaced at a time, and steps only start while no other job runs.

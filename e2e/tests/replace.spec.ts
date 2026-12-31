@@ -42,6 +42,14 @@ test('a replaced disk gets its files back, owned like the same folders on the ot
   expect(await ownership(join(newDisk, 'music'))).toEqual(root)
   expect(await ownership(join(newDisk, 'music/song.flac'))).toEqual({ ...root, mode: root.mode & 0o666 })
 
+  // Until the wizard's own sync, no other one starts: files not restored yet would drop out of the parity
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start sync' }).click()
+  await expect(page.getByText("Disk 'd2' is being replaced").first()).toBeVisible()
+  await page.goto('/array')
+  await page.getByRole('button', { name: 'Continue replacing' }).click()
+
   // The sync completes the replacement
   await wizard.getByRole('button', { name: 'Start sync' }).click()
   await app.expectFinished('Sync')
