@@ -12,6 +12,7 @@ import {
 } from "../disks/disk-replacement.ts";
 import type { JobOutcome } from "../engine/engine.ts";
 import { msg } from "@shared/i18n.ts";
+import { detectForceOption } from "@shared/force-option.ts";
 import { replacementSyncRisk } from "@shared/run-result.ts";
 import { readFile, stat } from "node:fs/promises";
 import { writeConfigFile } from "../config/config-file.ts";
@@ -55,6 +56,8 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
         unrecoverable: report.unrecoverable,
         errors: report.ioErrors + report.dataErrors,
         logFile: report.logFile,
+        // SnapRAID refused to run for safety, the wizard says why
+        forceOption: step === "sync" && report.result === "error" ? detectForceOption(report.log) : undefined,
       });
     });
   };
@@ -126,7 +129,7 @@ export const createDiskReplacementRoutes = ({ startJob, isBusy }: { startJob: St
     if (step === "check" && replacement.diskType === "parity") {
       return c.json({ error: msg("server_error_check_data_disks_only") }, 400);
     }
-    if (step === "sync" && !confirmed && replacementSyncRisk(replacement.steps.fix!)) {
+    if (step === "sync" && !confirmed && replacementSyncRisk(replacement.steps)) {
       return c.json({ error: msg("server_error_confirm_sync") }, 409);
     }
 

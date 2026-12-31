@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiskReplacement } from "@shared/types.ts";
-import { clearReplacement, saveReplacement } from "../../disks/disk-replacement.ts";
+import { clearReplacement, recordReplacementStep, saveReplacement } from "../../disks/disk-replacement.ts";
 import { createFakeEngine, type FakeEngine } from "../../engine/__tests__/fake-engine.ts";
 import { setEngine } from "../../engine/engine.ts";
 import { snapraidRoutes, startExternalJob } from "../snapraid.ts";
@@ -123,3 +123,41 @@ for (const fix of [
     expect(engine.jobs).toEqual(["sync"]);
   });
 }
+
+const finishedAt = "2026-01-01T01:00:00.000Z";
+const step = (result: "ok" | "warning" | "error" | "aborted", errors = 0) => ({ result, finishedAt, errors });
+const sync = (confirmed?: boolean) => post("/replace-disk/step", { configPath, step: "sync", confirmed });
+
+// check -a ends with `warning` for a missing file, with `error` for wrong content
+for (const check of [step("warning"), step("error", 1)]) {
+  test(`replace-disk/step - after a check with ${check.result} the sync needs a confirmation`, async () => {
+    await saveReplacement(replacement({ steps: { fix: step("ok"), check } }));
+
+    expect((await sync()).status).toEqual(409);
+    expect(engine.jobs).toEqual([]);
+    expect((await sync(true)).status).toEqual(200);
+  });
+}
+
+test("replace-disk/step - a later successful check or fix clears what the check found", async () => {
+  for (const later of ["check", "fix"] as const) {
+    await saveReplacement(replacement({ steps: { fix: step("ok"), check: step("error", 1) } }));
+    await recordReplacementStep(configPath, later, step("ok"));
+
+    expect((await sync()).status).toEqual(200);
+    await Bun.sleep(0);
+  }
+});
+
+test("replace-disk/step - an aborted check does not clear what the one before found", async () => {
+  await saveReplacement(replacement({ steps: { fix: step("ok"), check: step("error", 1) } }));
+  await recordReplacementStep(configPath, "check", step("aborted"));
+
+  expect((await sync()).status).toEqual(409);
+});
+
+test("replace-disk/step - an aborted first check needs no confirmation", async () => {
+  await saveReplacement(replacement({ steps: { fix: step("ok"), check: step("aborted") } }));
+
+  expect((await sync()).status).toEqual(200);
+});

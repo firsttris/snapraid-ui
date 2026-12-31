@@ -4,6 +4,7 @@ import type { DiskReplacement, ReplacementStep, ReplacementStepResult } from "@s
 import { parseParityLine } from "../config/config-parser.ts";
 import { resolveFromBase } from "../config/config.ts";
 import { msg } from "@shared/i18n.ts";
+import { checkFoundErrors } from "@shared/run-result.ts";
 import { writeTextFileAtomic } from "../system/atomic-write.ts";
 import { readFile } from "node:fs/promises";
 
@@ -119,6 +120,9 @@ export const recordReplacementStep = async (
   const replacement = await getReplacement(configPath);
   if (!replacement) return null;
   const successful = result.result === "ok" || result.result === "warning";
+  // An aborted check verified nothing, what the one before found still holds
+  const previous = replacement.steps.check;
+  if (step === "check" && result.result === "aborted" && previous && checkFoundErrors(previous)) return replacement;
   const updated: DiskReplacement = {
     ...replacement,
     // A new fix makes an earlier check outdated

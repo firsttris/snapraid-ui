@@ -591,6 +591,7 @@ export interface ReplacementStepResult {
   unrecoverable?: number;  // fix/check: blocks that could not be restored
   errors?: number;         // I/O and data errors
   logFile?: string;
+  forceOption?: ForceOption; // sync: SnapRAID refused to run for safety
 }
 
 export interface DiskReplacement {
