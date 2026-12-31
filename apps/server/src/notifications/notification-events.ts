@@ -385,7 +385,8 @@ export const diffSmartProblems = (
         const stored = known.flatMap(([, signature]) => signature.split("|"));
         // Level first, then the reasons; a sleeping disk has no status
         const reasons = problem?.split("|").slice(1) ?? [];
-        if (reasons.every((reason) => stored.includes(reason))) {
+        const escalated = assessment.level === "critical" && !stored.includes("critical");
+        if (!escalated && reasons.every((reason) => stored.includes(reason))) {
           Object.assign(state, Object.fromEntries(known));
           return;
         }

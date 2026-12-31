@@ -235,6 +235,18 @@ test("diffSmartProblems - another disk that is asleep is reported, though one of
   expect(diffSmartProblems("/c", daemonRead("standby", 8, "S2"), 25, first.state).report.length).toEqual(1);
 });
 
+test("diffSmartProblems - a sleeping daemon disk whose warning became critical is reported, once", () => {
+  const read = (power: "active" | "standby", probability: number) =>
+    toSmartDisks({
+      data_disks: [{ name: "d1", devices: [{ node: "/dev/sda", serial: "S1", power, failure_probability: probability, smart: {} }] }],
+    });
+  const first = diffSmartProblems("/c", read("active", 0.3), 25, {});
+  const sleeping = diffSmartProblems("/c", read("standby", 0.7), 25, first.state);
+
+  expect(sleeping.report.length).toEqual(1);
+  expect(diffSmartProblems("/c", read("active", 0.7), 25, sleeping.state).report).toEqual([]);
+});
+
 test("diffSmartProblems - keeps the state of other configs", () => {
   const other = { "/cfg/b.conf|d1|S1": "FAIL|true" };
   const { state } = diffSmartProblems("/cfg/a.conf", [], 25, other);
