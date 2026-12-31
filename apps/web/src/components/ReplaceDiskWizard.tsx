@@ -1,4 +1,4 @@
-import { replacementSyncRisk } from '@shared/run-result'
+import { checkFoundErrors, replacementSyncRisk } from '@shared/run-result'
 import type {
   DiskReplacement,
   ReplacementStep,
@@ -113,6 +113,7 @@ interface ReplaceDiskWizardProps {
 }
 
 const stepState = (
+  step: ReplacementStep,
   result: ReplacementStepResult | undefined,
   active: boolean,
 ): StepState => {
@@ -121,9 +122,27 @@ const stepState = (
   if (result.result === 'error' || result.result === 'incomplete')
     return 'failed'
   if (result.result === 'aborted') return 'todo'
-  return (result.unrecoverable ?? 0) > 0 || (result.errors ?? 0) > 0
+  return (result.unrecoverable ?? 0) > 0 ||
+    (result.errors ?? 0) > 0 ||
+    (step === 'check' && checkFoundErrors(result))
     ? 'warning'
     : 'done'
+}
+
+// Asked before a sync that would lose files, and the note above its button
+const SYNC_RISK = {
+  unrecoverable: {
+    confirm: m.replace_disk_sync_confirm_unrecoverable,
+    note: m.replace_disk_before_sync_failed,
+  },
+  fix_failed: {
+    confirm: m.replace_disk_sync_confirm_failed,
+    note: m.replace_disk_before_sync_failed,
+  },
+  check_failed: {
+    confirm: m.replace_disk_sync_confirm_check,
+    note: m.replace_disk_before_sync_check,
+  },
 }
 
 const resultDetail = (result: ReplacementStepResult | undefined) => {
@@ -186,14 +205,10 @@ export const ReplaceDiskWizard = ({
 
   const handleStep = async (step: ReplacementStep) => {
     setError('')
-    const fix = own?.steps.fix
-    const risk = step === 'sync' && fix ? replacementSyncRisk(fix) : null
+    const risk = step === 'sync' && own ? replacementSyncRisk(own.steps) : null
     if (risk) {
       const confirmed = await confirm({
-        message:
-          risk === 'unrecoverable'
-            ? m.replace_disk_sync_confirm_unrecoverable()
-            : m.replace_disk_sync_confirm_failed(),
+        message: SYNC_RISK[risk].confirm(),
         confirmLabel: m.replace_disk_sync(),
         danger: true,
       })
@@ -486,6 +501,7 @@ const ReplacementProgress = ({
   ]
 
   const unrecoverable = steps.fix?.unrecoverable ?? 0
+  const risk = replacementSyncRisk(steps)
   const activeRow = rows.find((row) => running(row.step))
 
   return (
@@ -504,7 +520,7 @@ const ReplacementProgress = ({
         {rows.map((row, index) => {
           const result = steps[row.step]
           const detail = resultDetail(result)
-          const state = stepState(result, running(row.step))
+          const state = stepState(row.step, result, running(row.step))
           return (
             <StepItem
               key={row.step}
@@ -558,6 +574,18 @@ const ReplacementProgress = ({
         <ErrorAlert error={m.replace_disk_fix_failed()} />
       )}
 
+      {!activeRow &&
+        !completedAt &&
+        diskType === 'data' &&
+        steps.sync?.forceOption === 'empty' && (
+          <ErrorAlert
+            error={m.replace_disk_sync_refused_empty({
+              diskName,
+              path: replacement.newPath,
+            })}
+          />
+        )}
+
       {!completedAt && unrecoverable > 0 && (
         <Alert variant="warning">
           <TriangleAlert />
@@ -569,7 +597,7 @@ const ReplacementProgress = ({
 
       {!activeRow && fixDone && !completedAt && (
         <p className="text-sm text-muted-foreground">
-          {m.replace_disk_before_sync()}
+          {risk ? SYNC_RISK[risk].note() : m.replace_disk_before_sync()}
         </p>
       )}
 

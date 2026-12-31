@@ -50,6 +50,19 @@ test('a replaced disk gets its files back, owned like the same folders on the ot
   await page.goto('/array')
   await page.getByRole('button', { name: 'Continue replacing' }).click()
 
+  // The check finds a restored file missing again: the sync would drop it, so it asks
+  await rm(join(newDisk, 'music/song.flac'))
+  await wizard.getByRole('listitem').filter({ hasText: 'snapraid check' }).getByRole('button', { name: 'Run' }).click()
+  await expect(wizard.getByText('Log: check-')).toBeVisible()
+  await app.waitForIdle()
+  await wizard.getByRole('button', { name: 'Start sync' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('The check found')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+  // A new fix restores it and clears what the check found
+  await wizard.getByRole('button', { name: 'Run again' }).first().click()
+  await app.expectFinished('Restore')
+  await expect(wizard.getByText('Log: check-')).toHaveCount(0)
+
   // The sync completes the replacement
   await wizard.getByRole('button', { name: 'Start sync' }).click()
   await app.expectFinished('Sync')
@@ -98,6 +111,13 @@ test('after a failed fix the wizard asks before the sync drops the missing files
   // The sync runs; here SnapRAID itself then refuses, as not one file of d2 came back
   await expect(wizard.getByText('Log: sync-')).toBeVisible()
   await app.waitForIdle()
+  // and the wizard says why, and what to do
+  await expect(wizard.getByText('SnapRAID refused the sync')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('refused.png'), animations: 'disabled' })
+
+  // Files lost for good: the dashboard's own confirmed “Sync anyway” is the way, once the wizard is stopped
   await wizard.getByRole('button', { name: 'Stop replacing' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Stop replacing' }).click()
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Sync anyway' })).toBeVisible()
 })

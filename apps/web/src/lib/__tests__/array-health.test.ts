@@ -38,7 +38,9 @@ describe('sync overdue (#92)', () => {
   })
 
   it('ignores a clean diff from before the last sync', () => {
-    expect(protectedAsOf(run(2), ago(5))?.timestamp).toBe(run(2).timestamp)
+    // run() reads the clock: a second call may be a millisecond later
+    const sync = run(2)
+    expect(protectedAsOf(sync, ago(5))?.timestamp).toBe(sync.timestamp)
   })
 
   it('rounds the days like the tile does', () => {

@@ -17,6 +17,7 @@ export interface FakeEngineOptions {
   deletedFiles?: number;
   updatedFiles?: number;
   results?: Partial<Record<SnapRaidCommand, RunResult>>;
+  consoleOutput?: string; // What every job printed
 }
 
 export interface FakeEngine extends SnapRaidEngine {
@@ -87,7 +88,7 @@ export const createFakeEngine = (options: FakeEngineOptions = {}): FakeEngine =>
       if (command === "sync" && result === "ok") pending.length = 0;
       const exitCode = result === "ok" || result === "warning" ? 0 : 1;
       const outcome: JobOutcome = {
-        output: { command: `snapraid ${command}`, output: "", timestamp, exitCode, aborted: result === "aborted" },
+        output: { command: `snapraid ${command}`, output: options.consoleOutput ?? "", timestamp, exitCode, aborted: result === "aborted" },
         report: { command, result, durationSec: 0, ioErrors: 0, dataErrors: 0, log: "" },
       };
       try {

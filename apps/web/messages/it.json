@@ -1489,5 +1489,9 @@
   "schedules_name_optional": "Nome (facoltativo)",
   "schedules_name_hint": "Se vuoto, prende il nome dall'attività e dall'orario.",
   "replace_disk_sync_confirm_failed": "Il fix non è terminato correttamente, quindi non tutti i file sono stati ripristinati. Un sync ora rimuove quelli mancanti dalla parità e non si potranno più recuperare. Meglio annullare ed eseguire di nuovo il fix. Sincronizzare comunque?",
-  "server_error_confirm_sync": "Il fix non ha ripristinato tutto, il sync richiede una conferma"
+  "server_error_confirm_sync": "Non tutto è stato ripristinato o verificato, il sync richiede una conferma",
+  "replace_disk_before_sync_failed": "Non tutto è stato ripristinato. Esegui di nuovo il fix prima del sync: dopo non sarà più possibile.",
+  "replace_disk_before_sync_check": "La verifica non è stata superata. Esegui di nuovo il fix prima del sync: dopo non sarà più possibile.",
+  "replace_disk_sync_confirm_check": "La verifica ha trovato file mancanti o diversi, oppure non è terminata. Un sync ora registra lo stato attuale e non si potranno più recuperare. Meglio annullare ed eseguire di nuovo il fix. Sincronizzare comunque?",
+  "replace_disk_sync_refused_empty": "SnapRAID ha rifiutato il sync: mancano tutti i file di un disco. Verifica che ogni disco sia montato, {diskName} in {path}, ed esegui di nuovo il fix. Se i file sono persi per sempre, termina la sostituzione e usa poi «Sync comunque» nella dashboard."
 }

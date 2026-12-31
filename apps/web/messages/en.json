@@ -1588,5 +1588,9 @@
   "schedules_name_optional": "Name (optional)",
   "schedules_name_hint": "Left empty, it is named after the task and its time.",
   "replace_disk_sync_confirm_failed": "The fix did not finish successfully, so not all files are restored. A sync now drops the missing ones from parity and they can't be restored anymore. Better cancel and run the fix again. Sync anyway?",
-  "server_error_confirm_sync": "The fix did not restore everything, the sync needs a confirmation"
+  "server_error_confirm_sync": "Not everything is restored or verified, the sync needs a confirmation",
+  "replace_disk_before_sync_failed": "Not everything is restored. Run the fix again before you sync: after the sync it cannot be retried.",
+  "replace_disk_before_sync_check": "The check did not pass. Run the fix again before you sync: after the sync it cannot be retried.",
+  "replace_disk_sync_confirm_check": "The check found files that are missing or differ, or did not finish. A sync now records them as they are, and they can't be restored anymore. Better cancel and run the fix again. Sync anyway?",
+  "replace_disk_sync_refused_empty": "SnapRAID refused the sync: all files of a disk are missing. Check that every disk is mounted, {diskName} at {path}, and run the fix again. If the files are lost for good, stop replacing, then use “Sync anyway” on the dashboard."
 }

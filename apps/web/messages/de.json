@@ -1574,5 +1574,9 @@
   "schedules_name_optional": "Name (optional)",
   "schedules_name_hint": "Leer gelassen, wird er nach Aufgabe und Zeit benannt.",
   "replace_disk_sync_confirm_failed": "Der Fix ist nicht erfolgreich durchgelaufen, es sind also nicht alle Dateien wiederhergestellt. Ein Sync entfernt die fehlenden jetzt aus der Parität, danach lassen sie sich nicht mehr wiederherstellen. Brich besser ab und führe den Fix erneut aus. Trotzdem synchronisieren?",
-  "server_error_confirm_sync": "Der Fix hat nicht alles wiederhergestellt, der Sync muss bestätigt werden"
+  "server_error_confirm_sync": "Nicht alles ist wiederhergestellt oder geprüft, der Sync muss bestätigt werden",
+  "replace_disk_before_sync_failed": "Noch ist nicht alles wiederhergestellt. Führe vor dem Sync den Fix erneut aus: Danach ist das nicht mehr möglich.",
+  "replace_disk_before_sync_check": "Die Prüfung ist nicht bestanden. Führe vor dem Sync den Fix erneut aus: Danach ist das nicht mehr möglich.",
+  "replace_disk_sync_confirm_check": "Die Prüfung hat fehlende oder abweichende Dateien gefunden oder ist nicht durchgelaufen. Ein Sync übernimmt jetzt den aktuellen Stand, danach lassen sie sich nicht mehr wiederherstellen. Brich besser ab und führe den Fix erneut aus. Trotzdem synchronisieren?",
+  "replace_disk_sync_refused_empty": "SnapRAID hat den Sync abgelehnt: Auf einer Platte fehlen alle Dateien. Prüfe, ob alle Platten eingehängt sind, {diskName} unter {path}, und führe den Fix erneut aus. Sind die Dateien endgültig verloren, beende den Austausch und nutze dann im Dashboard „Sync trotzdem“."
 }
