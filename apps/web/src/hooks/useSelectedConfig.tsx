@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { findConfigByFile } from '../lib/config-match'
 import { useConfig } from './queries'
 
 const STORAGE_KEY = 'snapraid-ui:selected-config'
@@ -21,8 +22,6 @@ interface SelectedConfigContextValue {
 const SelectedConfigContext = createContext<SelectedConfigContextValue | null>(
   null,
 )
-
-const fileName = (path: string) => path.replace(/^.*[/\\]/, '')
 
 const readStored = (): string | null => {
   try {
@@ -73,9 +72,7 @@ export const SelectedConfigProvider = ({
 
   const selectConfigByFile = useCallback(
     (path: string) => {
-      const match = enabledConfigs.find(
-        (c) => fileName(c.path) === fileName(path),
-      )
+      const match = findConfigByFile(enabledConfigs, path)
       if (match) setSelected(match.path)
     },
     [enabledConfigs],
