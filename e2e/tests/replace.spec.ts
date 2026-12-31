@@ -1,5 +1,5 @@
 // A failed data disk replaced in the wizard: fix restores it onto the new disk from parity
-import { chmod, chown, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, chown, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createArray } from '../harness/array'
 import { expect, test } from '../harness/fixtures'
@@ -67,8 +67,11 @@ test('after a failed fix the wizard asks before the sync drops the missing files
   await mkdir(newDisk)
   // Damaged content files: fix stops before it restores or counts anything
   const contents = ['parity', 'content'].map((dir) => join(array.dir, dir, 'snapraid.content'))
-  const intact = await readFile(contents[0])
-  for (const content of contents) await writeFile(content, 'damaged')
+  // Moved, not read: against the image they belong to root
+  for (const content of contents) {
+    await rename(content, `${content}.intact`)
+    await writeFile(content, 'damaged')
+  }
   await app.addArray(array, 'Replace failed')
 
   await page.goto('/array')
@@ -80,7 +83,7 @@ test('after a failed fix the wizard asks before the sync drops the missing files
   await app.waitForIdle()
 
   await expect(wizard.getByText('The fix failed.')).toBeVisible()
-  for (const content of contents) await writeFile(content, intact)
+  for (const content of contents) await rename(`${content}.intact`, content)
 
   const confirmation = page.getByRole('alertdialog')
   await wizard.getByRole('button', { name: 'Start sync' }).click()
