@@ -189,6 +189,7 @@ export interface LastRuns {
   sync: LastRun | null;
   scrub: LastRun | null;
   fix?: LastRun | null; // Only from the UI's logs
+  check?: LastRun | null; // Only from snapraid-daemon's history, for a check it refused
   // The latest diff after the last sync that found nothing to sync (ISO string): the array is
   // protected as of then, so the sync is not overdue
   nothingToSync?: string | null;

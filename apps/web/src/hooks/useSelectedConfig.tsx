@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { belongsTo, findConfigByFile } from '../lib/config-match'
 import { useConfig } from './queries'
 
 const STORAGE_KEY = 'snapraid-ui:selected-config'
@@ -16,13 +17,13 @@ interface SelectedConfigContextValue {
   setSelectedConfig: (path: string) => void
   // Select the config whose file matches a path the backend reports (it resolves paths)
   selectConfigByFile: (path: string) => void
+  // Whether such a path means the selected config
+  isSelected: (path: string) => boolean
 }
 
 const SelectedConfigContext = createContext<SelectedConfigContextValue | null>(
   null,
 )
-
-const fileName = (path: string) => path.replace(/^.*[/\\]/, '')
 
 const readStored = (): string | null => {
   try {
@@ -73,17 +74,27 @@ export const SelectedConfigProvider = ({
 
   const selectConfigByFile = useCallback(
     (path: string) => {
-      const match = enabledConfigs.find(
-        (c) => fileName(c.path) === fileName(path),
-      )
-      if (match) setSelected(match.path)
+      // Among all: a hidden array must not be taken for a listed one
+      const match = findConfigByFile(config?.snapraidConfigs ?? [], path)
+      if (match?.enabled) setSelected(match.path)
     },
-    [enabledConfigs],
+    [config],
+  )
+
+  const isSelected = useCallback(
+    (path: string) =>
+      belongsTo(config?.snapraidConfigs ?? [], path, selectedConfig),
+    [config, selectedConfig],
   )
 
   const value = useMemo(
-    () => ({ selectedConfig, setSelectedConfig, selectConfigByFile }),
-    [selectedConfig, setSelectedConfig, selectConfigByFile],
+    () => ({
+      selectedConfig,
+      setSelectedConfig,
+      selectConfigByFile,
+      isSelected,
+    }),
+    [selectedConfig, setSelectedConfig, selectConfigByFile, isSelected],
   )
 
   return (

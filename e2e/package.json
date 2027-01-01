@@ -10,7 +10,7 @@
     "screenshots": "bun --bun playwright test -c playwright.screenshots.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.0.0",
     "aedes": "^2.0.0",
     "mqtt": "^5.14.1",
