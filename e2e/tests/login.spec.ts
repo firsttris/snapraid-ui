@@ -121,6 +121,8 @@ test('the password changes in the UI, a passkey signs in, is renamed and deleted
   await dialog.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(dialog.getByText('No passkey set up yet.')).toBeVisible()
+  // While it animates out it still takes the Escape meant for the dialog
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   // Only the new password signs in now
