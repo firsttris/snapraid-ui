@@ -14,3 +14,10 @@ export const findConfigByFile = <T extends { path: string }>(
     .filter((c) => path.endsWith(`/${relative(c.path)}`))
     .sort((a, b) => relative(b.path).length - relative(a.path).length)[0]
 }
+
+/** Whether a path the backend reports or stores means this config */
+export const belongsTo = (
+  configs: { path: string }[],
+  path: string,
+  selected: string,
+): boolean => findConfigByFile(configs, path)?.path === selected

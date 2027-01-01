@@ -386,7 +386,7 @@ A SnapRAID config is addressed by its path as stored in `config.json` (relative 
 | Method | Path | Purpose | Key params / response |
 |---|---|---|---|
 | GET | `/api/snapraid/status` | Run and parse `snapraid status`; records daily usage | Query `path`. Returns `{status: SnapRaidStatus, timestamp, exitCode}`. `409` with `busy: true` if a job or another process holds the lock. Without `path`: last status in the history |
-| GET | `/api/snapraid/last-runs` | Last sync, scrub and fix, from the logs | Query `path`. Returns `LastRuns` |
+| GET | `/api/snapraid/last-runs` | Last sync, scrub and fix, from the logs; in daemon mode sync, scrub and check, from the daemon's history | Query `path`. Returns `LastRuns` |
 | GET | `/api/snapraid/diff` | `snapraid diff` (Changes page) | Query `path`. Returns `DiffReport`; new and changed files carry `size` (up to 50,000) |
 | GET | `/api/snapraid/list` | `snapraid list` | Query `path`. Returns `ListReport` |
 | GET | `/api/snapraid/protected-files` | Folder or search of the protected files | Query `path` and `folder` (empty: top) or `search`. Returns `ProtectedFolder` or `ProtectedSearch`, at most 200 files. Cached 10 minutes, re-read after a sync |

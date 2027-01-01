@@ -121,14 +121,15 @@ snapraid.get("/last-runs", async (c) => {
   try {
     // snapraid-daemon keeps its own task history, its runs are not in the UI's logs
     const fromEngine = await getEngine().readLastRuns(configPath);
-    const { sync, scrub } = fromEngine ?? {
+    const { sync, scrub, check } = fromEngine ?? {
       sync: await state.logManager.findLastRun("sync", configPath, runningLog),
       scrub: await state.logManager.findLastRun("scrub", configPath, runningLog),
+      check: undefined,
     };
     // Restored something once, for the dashboard's checklist
     const fix = await state.logManager.findLastRun("fix", configPath, runningLog);
     const nothingToSync = await nothingToSyncSince(configPath, sync?.timestamp);
-    return c.json({ sync, scrub, fix, nothingToSync });
+    return c.json({ sync, scrub, check, fix, nothingToSync });
   } catch (error) {
     return c.json({ error: String(error) }, 500);
   }

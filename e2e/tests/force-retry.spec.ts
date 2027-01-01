@@ -44,3 +44,20 @@ test('“Sync anyway” stays with the array whose sync was refused', async ({ p
   await show(page, 'Refused')
   await expect(anyway).toBeVisible()
 })
+
+test('a schedule shows only on its own array, though both are a snapraid.conf', async ({ page, app }) => {
+  const scheduled = await createArray('schedule-own')
+  const other = await createArray('schedule-other')
+  await app.addArray(other, 'Other')
+  await app.addArray(scheduled, 'Scheduled')
+  await app.api.post(`${API_URL}/schedules`, {
+    data: { name: 'Nightly of one', command: 'sync', configPath: scheduled.storedPath, cronExpression: '0 3 * * *', enabled: true },
+  })
+
+  await page.goto('/')
+  await show(page, 'Scheduled')
+  await expect(page.getByText('Nightly of one')).toBeVisible()
+  await show(page, 'Other')
+  await expect(page.getByText('Nightly of one')).toHaveCount(0)
+  await expect(page.getByText('No schedule')).toBeVisible()
+})

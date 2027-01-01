@@ -398,7 +398,9 @@ export const toLastRuns = (history: DaemonTask[]): LastRuns => {
       forceOption: refusedWith(task),
     };
   };
-  return { sync: last("sync"), scrub: last("scrub") };
+  // check only reads, so it can be offered again. A fix can't: the history has no arguments, and
+  // without those of the refused one it would revert the whole array
+  return { sync: last("sync"), scrub: last("scrub"), check: last("check") };
 };
 
 export const toProgress = (task: DaemonTask): JobProgress | null =>

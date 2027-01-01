@@ -74,7 +74,7 @@ const isReportCommand = (command: SnapRaidCommand): command is Report['kind'] =>
   command in REPORT_LOADERS
 
 function Dashboard() {
-  const { selectedConfig, selectConfigByFile } = useSelectedConfig()
+  const { selectedConfig, selectConfigByFile, isSelected } = useSelectedConfig()
   const { confirm, toast } = useFeedback()
   const { report: requestedReport } = Route.useSearch()
   const navigate = useNavigate()
@@ -182,14 +182,9 @@ function Dashboard() {
     [probeReport, smartReport],
   )
 
-  const configFile = selectedConfig.replace(/^.*[/\\]/, '')
   const ownSchedules = useMemo(
-    () =>
-      schedules?.filter(
-        (schedule) =>
-          schedule.configPath.replace(/^.*[/\\]/, '') === configFile,
-      ),
-    [schedules, configFile],
+    () => schedules?.filter((schedule) => isSelected(schedule.configPath)),
+    [schedules, isSelected],
   )
   const nextSchedule = useMemo(
     () =>
@@ -198,7 +193,7 @@ function Dashboard() {
           (schedule) =>
             schedule.enabled &&
             schedule.nextRun &&
-            schedule.configPath.replace(/^.*[/\\]/, '') === configFile &&
+            isSelected(schedule.configPath) &&
             new Date(schedule.nextRun).getTime() > Date.now(),
         )
         .sort(
@@ -206,12 +201,12 @@ function Dashboard() {
             new Date(a.nextRun ?? 0).getTime() -
             new Date(b.nextRun ?? 0).getTime(),
         )[0],
-    [schedules, configFile],
+    [schedules, isSelected],
   )
   const hasScrubSchedule = !!schedules?.some(
     (schedule) =>
       schedule.enabled &&
-      schedule.configPath.replace(/^.*[/\\]/, '') === configFile &&
+      isSelected(schedule.configPath) &&
       (schedule.command === 'scrub' || !!schedule.scrubAfter),
   )
 
@@ -327,14 +322,16 @@ function Dashboard() {
 
   const closeReport = () => setReport(null)
 
-  // A safety stop of this array's last sync or scrub. The retry forces the array shown, so it comes
+  // A safety stop of this array's last sync or scrub, or check (snapraid-daemon). The retry forces the array shown, so it comes
   // from its history only, never from the job this tab saw last, which may be another array's
   const forceStop: { command: SnapRaidCommand; option: ForceOption } | null =
     lastRuns?.sync?.forceOption
       ? { command: 'sync', option: lastRuns.sync.forceOption }
       : lastRuns?.scrub?.forceOption
         ? { command: 'scrub', option: lastRuns.scrub.forceOption }
-        : null
+        : lastRuns?.check?.forceOption
+          ? { command: 'check', option: lastRuns.check.forceOption }
+          : null
 
   const actionsDisabled = !selectedConfig || job.isRunning
   const { syncDue } = getArrayHealth({
@@ -384,9 +381,7 @@ function Dashboard() {
           hasScrubSchedule={hasScrubSchedule}
           isSchedulesLoading={isSchedulesLoading}
           runningJob={
-            job.isRunning &&
-            (!currentJob ||
-              currentJob.configPath.replace(/^.*[/\\]/, '') === configFile)
+            job.isRunning && (!currentJob || isSelected(currentJob.configPath))
               ? {
                   command: job.currentCommand || currentJob?.command || '',
                   progress: job.progress,

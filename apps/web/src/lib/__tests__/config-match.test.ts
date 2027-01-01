@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findConfigByFile } from '../config-match'
+import { belongsTo, findConfigByFile } from '../config-match'
 
 const configs = [
   { path: '/mnt/a/snapraid.conf' },
@@ -22,5 +22,20 @@ describe('findConfigByFile', () => {
 
   it('finds nothing for a config that is not listed', () => {
     expect(match('/app/snapraid/other.conf')).toBeUndefined()
+  })
+})
+
+describe('belongsTo', () => {
+  it('compares paths, not file names', () => {
+    const of = (path: string) =>
+      belongsTo(configs, path, '/mnt/b/snapraid.conf')
+    expect(of('/mnt/b/snapraid.conf')).toBe(true)
+    expect(of('/mnt/a/snapraid.conf')).toBe(false)
+  })
+
+  it('matches the resolved path of a relative config', () => {
+    const path = '/app/snapraid/snapraid.conf'
+    expect(belongsTo(configs, path, 'snapraid.conf')).toBe(true)
+    expect(belongsTo(configs, path, '/mnt/a/snapraid.conf')).toBe(false)
   })
 })
