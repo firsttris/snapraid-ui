@@ -262,12 +262,34 @@ test("daemon mapping - a refused check keeps its switch until a check succeeds, 
     finished_at: "2026-10-09T03:10:00",
     messages: [{ level: "fatal", text: `If you want to '${command}' anyway, use 'snapraid --force-uuid ${command}'.` }],
   });
-  const refused = toLastRuns([task(1, "check", 1), task(2, "fix", 1), task(3, "sync", 0)]);
+  const refused = toLastRuns([task(1, "check", 1), task(2, "fix", 1), task(3, "sync", 1)]);
   expect(refused.check?.forceOption).toEqual("uuid");
   // Run again without the arguments of the refused one, a fix would revert the whole array
   expect(refused.fix).toBeUndefined();
 
   expect(toLastRuns([task(1, "check", 1), task(4, "check", 0)]).check?.forceOption).toBeUndefined();
+});
+
+test("daemon mapping - a later sync or scrub that succeeded settles what an earlier run was refused for", () => {
+  const task = (number: number, command: string, exit_code: number) => ({
+    number,
+    command,
+    status: "terminated" as const,
+    exit_code,
+    finished_at: "2026-10-09T03:10:00",
+    messages: exit_code ? [{ level: "fatal", text: `use 'snapraid --force-uuid ${command}'.` }] : [],
+  });
+  const options = (...history: ReturnType<typeof task>[]) => {
+    const runs = toLastRuns(history);
+    return [runs.scrub?.forceOption, runs.check?.forceOption];
+  };
+
+  expect(options(task(1, "scrub", 1), task(2, "check", 1), task(3, "sync", 0))).toEqual([undefined, undefined]);
+  // Also when a sync after that one failed again
+  expect(options(task(1, "check", 1), task(2, "sync", 0), task(3, "sync", 1))).toEqual([undefined, undefined]);
+  expect(options(task(1, "check", 1), task(2, "scrub", 0))).toEqual([undefined, undefined]);
+  // An earlier or a failed one settles nothing
+  expect(options(task(1, "sync", 0), task(2, "scrub", 1), task(3, "check", 1), task(4, "sync", 1))).toEqual(["uuid", "uuid"]);
 });
 
 test("daemon engine - abort stops the daemon's task and counts as aborted", async () => {

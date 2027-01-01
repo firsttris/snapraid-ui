@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { parseSnapRaidConfig } from "../config/config-parser.ts";
 import { createSnapRaidRunner } from "../snapraid/snapraid-runner.ts";
 import type { LogManager } from "../snapraid/log-manager.ts";
-import { type RestoreFile, type ScheduleOutcome, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
+import { type LastRun, type RestoreFile, type ScheduleOutcome, SNAPRAID_COMMANDS, type SnapRaidCommand } from "@shared/types.ts";
 import { snapraidCommand, resolveFromBase } from "../config/config.ts";
 import {diskManagementRoutes} from "./disk-management.ts";
 import { DiskRemovalError, ensureEmptyDir, finalizeDataDiskRemoval, prepareDataDiskRemoval } from "../disks/disk-removal.ts";
@@ -103,6 +103,12 @@ snapraid.post("/abort", (c) => {
   return c.json({ success: aborted });
 });
 
+// A sync that succeeded later shows that what stopped the scrub is solved
+const settledBySync = (scrub: LastRun | null, sync: LastRun | null): LastRun | null =>
+  scrub && sync && isSuccessful(sync.result) && sync.timestamp > scrub.timestamp
+    ? { ...scrub, forceOption: undefined }
+    : scrub;
+
 // GET /api/snapraid/last-runs - Last sync, scrub and fix of a config
 snapraid.get("/last-runs", async (c) => {
   const relativePath = c.req.query("path");
@@ -121,11 +127,14 @@ snapraid.get("/last-runs", async (c) => {
   try {
     // snapraid-daemon keeps its own task history, its runs are not in the UI's logs
     const fromEngine = await getEngine().readLastRuns(configPath);
-    const { sync, scrub, check } = fromEngine ?? {
+    const runs = fromEngine ?? {
       sync: await state.logManager.findLastRun("sync", configPath, runningLog),
       scrub: await state.logManager.findLastRun("scrub", configPath, runningLog),
       check: undefined,
     };
+    const { sync, check } = runs;
+    // The daemon settles this from its whole history
+    const scrub = fromEngine ? runs.scrub : settledBySync(runs.scrub, sync);
     // Restored something once, for the dashboard's checklist
     const fix = await state.logManager.findLastRun("fix", configPath, runningLog);
     const nothingToSync = await nothingToSyncSince(configPath, sync?.timestamp);
