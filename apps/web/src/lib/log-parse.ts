@@ -163,13 +163,7 @@ export const parseLog = (content: string): ParsedLog => {
 }
 
 export type LogLineKind =
-  | 'fatal'
-  | 'error'
-  | 'warning'
-  | 'status'
-  | 'summary'
-  | 'noise'
-  | 'default'
+  'fatal' | 'error' | 'warning' | 'status' | 'summary' | 'noise' | 'default'
 
 // Tags that only matter when debugging SnapRAID itself
 const NOISE_TAGS = new Set([
