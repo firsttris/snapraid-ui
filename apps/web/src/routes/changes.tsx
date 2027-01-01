@@ -122,6 +122,7 @@ function ChangesContent({
   const { confirm, toast } = useFeedback()
   const job = useJob()
   const { data: schedules } = useSchedules()
+  const { isSelected } = useSelectedConfig()
   const { tab: requestedTab } = Route.useSearch()
   const navigate = useNavigate()
   const { requestCommand } = useAppShell()
@@ -158,7 +159,6 @@ function ChangesContent({
     wasRunning.current = job.isRunning
   }, [job.isRunning, job.lastResult, refetch])
 
-  const configFile = configPath.replace(/^.*[/\\]/, '')
   const nextSync = schedules
     ?.filter(
       (schedule) =>
@@ -166,7 +166,7 @@ function ChangesContent({
         schedule.command === 'sync' &&
         !schedule.skipNext &&
         schedule.nextRun &&
-        schedule.configPath.replace(/^.*[/\\]/, '') === configFile,
+        isSelected(schedule.configPath),
     )
     .map((schedule) => schedule.nextRun as string)
     .sort()[0]

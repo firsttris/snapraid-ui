@@ -398,7 +398,22 @@ export const toLastRuns = (history: DaemonTask[]): LastRuns => {
       forceOption: refusedWith(task),
     };
   };
-  return { sync: last("sync"), scrub: last("scrub") };
+  // Whether one of these succeeded after the run, then what it was refused for is solved
+  const settled = (command: SnapRaidCommand, by: SnapRaidCommand[]): LastRun | null => {
+    const run = last(command);
+    const refused = Math.max(
+      0,
+      ...history.filter((task) => task.command === command && FINISHED.has(task.status)).map((task) => task.number),
+    );
+    const solved = history.some((task) =>
+      task.number > refused && by.includes(task.command as SnapRaidCommand) && task.status === "terminated" &&
+      task.exit_code === 0
+    );
+    return run && solved ? { ...run, forceOption: undefined } : run;
+  };
+  // check only reads, so it can be offered again. A fix can't: the history has no arguments, and
+  // without those of the refused one it would revert the whole array
+  return { sync: last("sync"), scrub: settled("scrub", ["sync"]), check: settled("check", ["sync", "scrub"]) };
 };
 
 export const toProgress = (task: DaemonTask): JobProgress | null =>
